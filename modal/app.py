@@ -339,6 +339,8 @@ APIFY_ACTOR = "johnvc~youtube-download-api"
 
 def _download_via_apify(video_id: str, tmpdir: str) -> dict:
     """The same shape of result as _download, fetched by Apify instead."""
+    from urllib.parse import urlsplit
+
     import requests
 
     token = os.environ.get("APIFY_TOKEN")
@@ -377,10 +379,16 @@ def _download_via_apify(video_id: str, tmpdir: str) -> dict:
         )
 
     path = os.path.join(tmpdir, "input_audio.m4a")
-    # The file sits in the run's key-value store, so read it with the token.
-    with requests.get(
-        item["fileUrl"], headers={"Authorization": f"Bearer {token}"}, stream=True, timeout=120
-    ) as r:
+    # The file sits in the run's key-value store, so read it with the token,
+    # which only ever goes to Apify's own API.
+    file_url = item["fileUrl"]
+    to_apify = urlsplit(file_url)
+    headers = (
+        {"Authorization": f"Bearer {token}"}
+        if to_apify.scheme == "https" and to_apify.hostname == "api.apify.com"
+        else {}
+    )
+    with requests.get(file_url, headers=headers, stream=True, timeout=120) as r:
         r.raise_for_status()
         with open(path, "wb") as f:
             for chunk in r.iter_content(1 << 20):
