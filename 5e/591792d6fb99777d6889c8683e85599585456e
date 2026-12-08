@@ -1,9 +1,9 @@
 app/components/Home.tsx
-  s_b909bfb0c549ca::t_07b5eb2b20424a 24,386-387,398,400
+  s_b909bfb0c549ca::t_fcb6194471e23f 24,386-387,398,400
 app/lib/links.server.ts
-  s_b909bfb0c549ca::t_6e13125a713cfe 11,73-80,88,94,98
+  s_b909bfb0c549ca::t_d22be20793a4f7 11,73-80,88,94,98
 app/lib/utils/title.ts
-  s_b909bfb0c549ca::t_1a54f4f98ba1d7 11-46
+  s_b909bfb0c549ca::t_b3218cae856551 11-46
 ---
 {
   "schema_version": "authorship/3.0.0",
