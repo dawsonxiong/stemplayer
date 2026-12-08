@@ -1,0 +1,23 @@
+app/components/Home.tsx
+  s_b909bfb0c549ca::t_07b5eb2b20424a 24,386-387,398,400
+app/lib/links.server.ts
+  s_b909bfb0c549ca::t_6e13125a713cfe 11,73-80,88,94,98
+app/lib/utils/title.ts
+  s_b909bfb0c549ca::t_1a54f4f98ba1d7 11-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5e591792d6fb99777d6889c8683e85599585456e",
+  "prompts": {},
+  "sessions": {
+    "s_b909bfb0c549ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946b2c5c-41d4-4c1a-89f3-856c6eaeaf79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
