@@ -21,7 +21,7 @@ import { useKeyboardShortcuts } from "~/hooks/useKeyboardShortcuts";
 import { usePlayerStore, type Source, type Stage } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { trackDetails } from "~/lib/utils/format";
-import { titleFromFilename } from "~/lib/utils/title";
+import { splitArtist, titleFromFilename } from "~/lib/utils/title";
 import { findTrack, forgetTrack, rememberTrack } from "~/lib/history";
 import { parseLink } from "~/lib/links";
 import { LiveSession } from "~/lib/audio/live";
@@ -383,6 +383,8 @@ export function Home() {
   // Reopening a split song is one quick load with no steps to show.
   const reopening = busy && !uploadStage;
   const hasTrack = Boolean(trackTitle) && status !== "idle";
+  // Stored as "Artist – Title"; the artist gets its own quieter line.
+  const { artist, title: songTitle } = splitArtist(trackTitle);
 
   // The song's title and details. On phones it sits above the device, so a
   // loaded song's name isn't pushed below the fold by the device and its
@@ -393,8 +395,9 @@ export function Home() {
     // device; left-aligned at the head of the controls on wide screens.
     <div className="flex flex-col items-center gap-1.5 text-center lg:items-start lg:text-left">
       <p className="line-clamp-3 text-headline text-balance wrap-break-word text-ink lg:text-display">
-        {trackTitle}
+        {songTitle}
       </p>
+      {artist && <p className="line-clamp-1 text-body text-ink-muted">{artist}</p>}
       {status === "ready" ? (
         <>
           <p className="text-caption text-ink-muted tabular-nums">

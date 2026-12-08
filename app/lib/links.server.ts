@@ -8,6 +8,7 @@ import {
   type ParsedLink,
   type Provider,
 } from "./links";
+import { soundCloudTitle, youTubeTitle } from "./utils/title";
 
 /** What the separation job fetches. Only IDs and search terms go to Modal,
  *  never a URL, so it can't be pointed at an arbitrary page. */
@@ -69,8 +70,14 @@ async function resolveYouTube(id: string): Promise<ResolvedLink> {
   // job's download decides those.
   const res = await oembed(`https://www.youtube.com/oembed?format=json&url=${watchUrl(id)}`);
   if (res?.status === 400 || res?.status === 404) throw new LinkError(NOT_FOUND);
-  const data = res?.ok ? await json<{ title?: unknown }>(res) : {};
-  return { provider: "youtube", cacheId: id, title: text(data.title), fetch: { youtube_id: id } };
+  const data = res?.ok ? await json<{ title?: unknown; author_name?: unknown }>(res) : {};
+  const title = text(data.title);
+  return {
+    provider: "youtube",
+    cacheId: id,
+    title: title && youTubeTitle(title, text(data.author_name)),
+    fetch: { youtube_id: id },
+  };
 }
 
 async function resolveSoundCloud(path: string): Promise<ResolvedLink> {
@@ -78,16 +85,17 @@ async function resolveSoundCloud(path: string): Promise<ResolvedLink> {
   const res = await oembed(`https://soundcloud.com/oembed?format=json&url=${page}`);
   if (res?.status === 404) throw new LinkError(NOT_FOUND);
   if (!res?.ok) throw new Error(`SoundCloud oEmbed failed (${res?.status ?? "network"})`);
-  const data = await json<{ title?: unknown; html?: unknown }>(res);
+  const data = await json<{ title?: unknown; author_name?: unknown; html?: unknown }>(res);
   const html = typeof data.html === "string" ? data.html : "";
   // The player embed names the numeric ID, which survives renames.
   if (/playlists(?:%2F|\/)\d+/.test(html)) throw new LinkError(COLLECTION_LINK);
   const id = html.match(/tracks(?:%2F|\/)(\d+)/)?.[1];
   if (!id) throw new Error("SoundCloud oEmbed had no track ID");
+  const title = text(data.title);
   return {
     provider: "soundcloud",
     cacheId: id,
-    title: text(data.title),
+    title: title && soundCloudTitle(title, text(data.author_name)),
     fetch: { soundcloud_id: id },
   };
 }
