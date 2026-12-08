@@ -1,14 +1,12 @@
 import { useId, useState } from "react";
 
+// Only the ones worth learning. Speed, effects, loop and power still have
+// keys ([ ], E, L, P), but each has a button right beside it.
 const SHORTCUTS: [string, string][] = [
   ["Space", "Play or pause"],
+  ["← →", "Seek"],
   ["1–4", "Mute a stem"],
   ["⇧ 1–4", "Isolate a stem"],
-  ["[ ]", "Speed"],
-  ["E", "Effects"],
-  ["L", "Loop"],
-  ["← →", "Seek"],
-  ["P", "Power"],
 ];
 
 /** A ⌘ button that shows the keyboard shortcuts, kept out of sight until
