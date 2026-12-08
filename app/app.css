@@ -5,9 +5,9 @@
    `text-body`, `bg-raised`, `rounded-panel` and so on. Reach for one of them
    rather than an arbitrary value; add a token here if none fits. */
 @theme {
-  /* One family for everything, as on the real product's store. */
+  /* One family for everything: Manrope, extra bold for the wordmark. */
   --font-*: initial;
-  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
 
   /* Type scale. Each step sets its own line height and tracking, so a size
      class is all a piece of text needs. */
@@ -15,12 +15,14 @@
   /* Headlines and the song title; grows from 20px on phones to 28px. */
   --text-display: clamp(1.25rem, 0.9rem + 1.2vw, 1.75rem);
   --text-display--line-height: 1.25;
-  --text-display--letter-spacing: -0.01em;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
   /* A loaded song's title on phones, where it heads the page alone above
      the device. Wide screens use text-display beside the device. */
   --text-headline: 1.375rem;
   --text-headline--line-height: 1.25;
-  --text-headline--letter-spacing: -0.01em;
+  --text-headline--letter-spacing: -0.02em;
+  --text-headline--font-weight: 600;
   /* Anything read as a sentence: buttons, list items, notices. */
   --text-body: 0.875rem;
   --text-body--line-height: 1.5;
@@ -33,15 +35,17 @@
   --text-micro--letter-spacing: 0.12em;
   --text-micro--font-weight: 500;
 
-  /* The Stem Player wordmark beside its icon, the only text tracked this
-     wide. Set in caps. */
+  /* The Stem Player wordmark beside its icon: "stem" over "player", in
+     lowercase, tight and extra bold. Two lines are as tall as the icon. */
   --text-wordmark: 1.125rem;
-  --text-wordmark--line-height: 1;
-  --text-wordmark--letter-spacing: 0.22em;
+  --text-wordmark--line-height: 0.95;
+  --text-wordmark--letter-spacing: -0.02em;
+  --text-wordmark--font-weight: 800;
   /* The same mark tucked into a phone's top-left corner. */
   --text-wordmark-compact: 0.875rem;
-  --text-wordmark-compact--line-height: 1;
-  --text-wordmark-compact--letter-spacing: 0.22em;
+  --text-wordmark-compact--line-height: 0.95;
+  --text-wordmark-compact--letter-spacing: -0.02em;
+  --text-wordmark-compact--font-weight: 800;
 
   --color-*: initial;
   --color-page: #e8e3d4;
@@ -198,7 +202,7 @@
 
 html,
 body {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   background-color: var(--color-page);
   color: var(--color-ink);
   min-height: 100vh;

@@ -446,13 +446,17 @@ export function Home() {
       {/* A small mark in the top-left corner on phones, so the song's title
           below is what heads the page; full size on wide screens. */}
       <header className="flex w-full max-w-6xl justify-start">
-        {/* The product's own logotype, so the one place type is set in caps. */}
+        {/* The product's own logotype, the one place type is extra bold. */}
         <h1
           translate="no"
-          className="flex items-center gap-2 text-wordmark-compact text-ink uppercase lg:gap-3 lg:text-wordmark"
+          className="flex items-center gap-2.5 text-wordmark-compact text-ink lg:gap-3 lg:text-wordmark"
         >
-          <DeviceIcon className="h-5 w-auto lg:h-7" />
-          Stem Player
+          <DeviceIcon className="size-8 lg:size-10" />
+          {/* "stem" over "player". The space between them isn't drawn in a
+              column, but keeps the name two words for screen readers. */}
+          <span className="flex flex-col">
+            <span>stem</span> <span>player</span>
+          </span>
         </h1>
       </header>
 
