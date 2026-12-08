@@ -1,0 +1,19 @@
+app/components/upload/HistoryList.tsx
+  s_b909bfb0c549ca::t_65b93622a2816d 1,3,9-10,15-18,21-34,36-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bf4b01c48bdeec050ef9b300d868c7d16e1d77cf",
+  "prompts": {},
+  "sessions": {
+    "s_b909bfb0c549ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946b2c5c-41d4-4c1a-89f3-856c6eaeaf79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
