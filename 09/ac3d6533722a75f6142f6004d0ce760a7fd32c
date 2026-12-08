@@ -1,0 +1,28 @@
+app/components/Home.tsx
+  s_b909bfb0c549ca::t_02272e516e5423 452,454,457,459
+  s_b909bfb0c549ca::t_7961bf4548ce94 449,455-456,458
+app/components/device/DeviceIcon.tsx
+  s_b909bfb0c549ca::t_ded5c83e954bd8 1-4,6,9-21,23
+app/layout.tsx
+  s_b909bfb0c549ca::t_02272e516e5423 21,23
+app/app.css
+  s_b909bfb0c549ca::t_02272e516e5423 8,10,18-19,24-25,38-39,41-43,46-48,205
+public/icon.svg
+  s_b909bfb0c549ca::t_ded5c83e954bd8 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09ac3d6533722a75f6142f6004d0ce760a7fd32c",
+  "prompts": {},
+  "sessions": {
+    "s_b909bfb0c549ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946b2c5c-41d4-4c1a-89f3-856c6eaeaf79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
