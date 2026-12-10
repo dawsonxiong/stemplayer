@@ -1,0 +1,49 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_a48d1e7097d9b5 31-34
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_1b288af2ee3b9e 8-13,553-554
+app/components/device/MasterVolume.tsx
+  s_9f2a4b8e4339d6::t_70c01c1d6a975f 6-8,55-89
+app/components/transport/KeyboardShortcuts.tsx
+  s_9f2a4b8e4339d6::t_6c0dd4731c999b 3-4,10,13-16
+app/components/transport/LoopButton.tsx
+  s_9f2a4b8e4339d6::t_fa20fb87f4f30b 2,11,15-21,26
+app/components/transport/Scrubber.tsx
+  s_9f2a4b8e4339d6::t_0345b1124f0f4c 7,94-95,97
+app/components/ui/Segmented.tsx
+  s_9f2a4b8e4339d6::t_6d0a40ad86132c 4-5
+app/hooks/useKeyboardShortcuts.ts
+  s_9f2a4b8e4339d6::t_886d1a429f5f07 3-4,6,17-19,106-120,128-130,136-149
+app/lib/beats.test.ts
+  s_9f2a4b8e4339d6::t_3730eb8c1c573e 1-73
+app/lib/beats.ts
+  s_9f2a4b8e4339d6::t_c959031e71573e 1-87
+app/lib/loop.ts
+  s_9f2a4b8e4339d6::t_0027b51df8144a 2-12,17-25,28,34,41,44-104
+app/lib/mix.ts
+  s_9f2a4b8e4339d6::t_5ca42d0eda1c98 44-80
+app/lib/seek.ts
+  s_9f2a4b8e4339d6::t_cc0c0ad1f20bc0 1-30
+app/lib/store.ts
+  s_9f2a4b8e4339d6::t_48ae463ec87b14 5,65-66,106,144,179
+tests/e2e/beat-loops.spec.ts
+  s_9f2a4b8e4339d6::t_81729841339b8c 1-95
+tests/e2e/smoke.spec.ts
+  s_9f2a4b8e4339d6::t_a8a22334dbdef9 62,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "70d1f3475915ea94f948c4268d7162693715f83b",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "unknown"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
