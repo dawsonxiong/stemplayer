@@ -1,0 +1,4 @@
+numpy
+lameenc==1.8.4
+soundfile
+pytest
