@@ -1,6 +1,6 @@
 import { LedDots } from "~/components/ui/LedDots";
 
-/** Shown while three.js and the model download: the five LED colours lighting
+/** Shown while three.js and the model download: the four LED colours lighting
  *  in turn. Server-rendered, so it shows before any JavaScript runs. */
 export function DeviceLoader() {
   return (

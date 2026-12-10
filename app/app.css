@@ -328,7 +328,7 @@ label,
   cursor: pointer;
 }
 
-/* Device loader: a pulse runs along the five LED dots. Delays are set per
+/* Device loader: a pulse runs along the four LED dots. Delays are set per
    dot inline. */
 @keyframes led-boot {
   0%,

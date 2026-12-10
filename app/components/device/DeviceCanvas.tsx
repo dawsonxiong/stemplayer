@@ -25,11 +25,12 @@ const ZOOM_HEADROOM = 1.25;
 // 3 = +X. This maps each of those grooves to a stem.
 const ARM_ORDER: StemName[] = ["bass", "other", "vocals", "drums"];
 
-// Radial span of the lit strip, measured off the mesh by sampling the emissive
-// map at every body vertex — not eyeballed. Dots misalign with the texture's
-// colour ramp if this is off, which reads as half-pink/half-white LEDs.
-const LED_R_MIN = 0.334;
-const LED_R_MAX = 0.735;
+// The span of each groove the four LEDs share, one equal cell each. Their
+// centres, 0.381 to 0.719 from the middle and 0.113 apart, are the LED
+// positions in STEM's own model of the device (stem1.mesh in Stem Desktop),
+// scaled from its 2.010 width to this model's 1.993.
+const LED_R_MIN = 0.325;
+const LED_R_MAX = 0.775;
 
 // The GLB ships one baked-in tan body map, so every colourway is a multiplier
 // on it. These are LINEAR (Color.setRGB works in the linear working space),
@@ -171,13 +172,12 @@ function buildClearInterior(): THREE.Group {
     });
   }
 
-  // A stadium along +x, extruded upward: the groove's own capsule (see
-  // channelSDF: 0.286 to 0.783 along the arm, 0.053 either side), a hair
-  // narrower and shorter so it hides under the groove rather than showing
-  // past its rounded ends.
-  const halfW = 0.047;
-  const start = 0.292;
-  const length = 0.485;
+  // A stadium along +x, extruded upward, under the LEDs: the length of the
+  // LED band (0.325 to 0.775 along the arm) and narrower than the valley's
+  // floor, so it reads as the light guide under the strip.
+  const halfW = 0.05;
+  const start = 0.325;
+  const length = 0.45;
   const stadium = new THREE.Shape();
   stadium.moveTo(halfW, -halfW);
   stadium.lineTo(length - halfW, -halfW);
@@ -190,8 +190,9 @@ function buildClearInterior(): THREE.Group {
     curveSegments: 12,
   });
   channel.rotateX(-Math.PI / 2);
-  // Close under the groove floor (about 0.30 at the outer end), so looking
-  // at an angle shifts it as little as possible against the LEDs above.
+  // Under the valley floor (about 0.30 at the outer end, deepest 0.036 below
+  // the dome), so looking at an angle shifts it as little as possible
+  // against the LEDs above.
   channel.translate(start, 0.265, 0);
   for (let i = 0; i < 4; i++) add(channel, guide, (m) => (m.rotation.y = (i * Math.PI) / 2));
 
@@ -208,8 +209,9 @@ function buildClearInterior(): THREE.Group {
 
 // Centre button edge sits at r=0.12 (dense vertex ring); padded for touch.
 const BUTTON_HIT_R = 0.16;
-// Groove half-width is 0.053; padded so the strip is grabbable.
-const GROOVE_HIT_W = 0.09;
+// The valley is 0.159 either side of its centre line, but its outer part is
+// barely below the dome; this is the part a finger lands in.
+const GROOVE_HIT_W = 0.11;
 
 interface Props {
   volumes: Record<StemName, number>;
@@ -651,8 +653,6 @@ function patchLedMaterial(
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvObjPos = position - uCenter;");
 
     shader.fragmentShader = shader.fragmentShader
-      // Sink each LED into a small well: darken the floor and rim, then tilt
-      // the normal inward around the edge so the light reacts to a depression.
       .replace(
         "#include <map_fragment>",
         `
@@ -670,67 +670,27 @@ function patchLedMaterial(
           sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb, flatTone, ink * 0.75 );
           diffuseColor *= sampledDiffuseColor;
         #endif
-        {
-          Groove g = grooveAt();
-          // The channel reads shallow if only its walls are shaded, so occlude
-          // the whole floor and deepen it further right around each LED well.
-          float chan = channelMask( g );
-          float well = ( 1.0 - smoothstep( LED_RADIUS * 0.9, LED_RADIUS * 1.7, g.dist ) )
-                     * step( 0.0, vObjPos.y );
-          diffuseColor.rgb *= mix( 1.0, 0.66, chan );
-          diffuseColor.rgb *= mix( 1.0, 0.92, well );
-
-        }`,
+        // The valley is moulded into the model, so the lights shade it. This
+        // is only the ambient light it loses, most at its floor.
+        diffuseColor.rgb *= mix( 1.0, VALLEY_SHADE, valley( grooveAt() ) );`,
       )
       .replace(
         "#include <normal_fragment_begin>",
         `#include <normal_fragment_begin>
-        vec3 nShaped = normal;
-        {
-          Groove g = grooveAt();
-          float top = step( 0.0, vObjPos.y );
-
-          // The model's groove wall is a narrow, steep strip that the lights
-          // barely reach, so each side rendered as a thin dark line when zoomed
-          // in. Its normals are replaced with a wide, gentle slope: a soft
-          // moulded channel rather than a cut. The band starts on the floor and
-          // ends past the real wall, and fades at both ends, so it joins the
-          // model's own normals without a seam.
-          {
-            float cd = channelSDF( g );
-            float band = smoothstep( -0.01, 0.015, cd ) * ( 1.0 - smoothstep( 0.05, 0.075, cd ) ) * top;
-            float slope = sin( clamp( ( cd + 0.01 ) / 0.085, 0.0, 1.0 ) * PI ) * 0.9;
-            // Outward direction from the capsule, straight sides and round ends.
-            float mid = ( uBand.x + uBand.y ) * 0.5;
-            float halfSeg = ( uBand.y - uBand.x ) * 0.5 + 0.048 - GROOVE_HALF_W;
-            float xa = sign( g.along - mid ) * max( abs( g.along - mid ) - halfSeg, 0.0 );
-            vec2 outward = normalize( g.u * xa + g.v * g.dv + vec2( 1e-6 ) );
-            vec3 bevel = normalize( vec3( 0.0, 1.0, 0.0 ) - vec3( outward.x, 0.0, outward.y ) * slope );
-            normal = normalize( mix( normal, normalize( normalMatrix * bevel ), band ) );
-          }
-
-          // Each LED sits in its own dish at the bottom of the channel. The rim
-          // fades out before the cell boundary: the tilt direction flips there,
-          // and a rim that reached it drew a hard line across the groove.
-          vec2 ldir = normalize( g.u * ( g.along - mix( uBand.x, uBand.y, ( g.idx + 0.5 ) / LED_COUNT ) ) + g.v * g.dv + vec2( 1e-6 ) );
-          float rim = smoothstep( LED_RADIUS * 0.45, LED_RADIUS * 0.75, g.dist )
-                    * ( 1.0 - smoothstep( LED_RADIUS * 0.75, LED_RADIUS * 0.98, g.dist ) ) * top;
-          normal = normalize( normal - normalMatrix * vec3( ldir.x, 0.0, ldir.y ) * rim * 0.5 );
-
-          // Keep our own channel/well shaping, but drop the bumpMap on the top
-          // face (see normal_fragment_maps below).
-          nShaped = normal;
-        }`,
+        // The model's own normal, kept for the top face, where the bumpMap is
+        // dropped (see normal_fragment_maps below). The LEDs sit under the
+        // silicone with no dish of their own, as on the real device.
+        vec3 nShaped = normal;`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `#include <normal_fragment_maps>
         // bumpMap is only wanted for the moulded text underneath; on the top
-        // face its texture seams read as hard lines through the channel.
+        // face its texture seams read as hard lines through the valleys.
         normal = mix( normal, nShaped, step( 0.0, vObjPos.y ) );
 
         // Shape-agnostic crease accent: darkens wherever the surface actually
-        // bends, so modelled edges (pad rims, ports, channel walls) read as
+        // bends, so modelled edges (pad rims, ports, valley sides) read as
         // tactile without any hand-placed geometry to get wrong.
         float curv = clamp( length( fwidth( normal ) ) * 1.8, 0.0, 1.0 );`,
       )
@@ -754,15 +714,19 @@ function patchLedMaterial(
         uniform vec3 uLed1;
         uniform vec3 uLed2;
         uniform vec3 uLed3;
-        uniform vec3 uLed4;
-        #define LED_COUNT 5.0
-        // Spacing along the groove is (0.735-0.334)/5 = 0.080 and the groove
-        // half-width is 0.053, so this keeps gaps and stays inside the channel.
-        #define LED_RADIUS 0.040
+        #define LED_COUNT 4.0
+        // Spacing along the groove is (0.775-0.325)/4 = 0.113, so this keeps a
+        // gap between neighbours and stays on the valley floor.
+        #define LED_RADIUS 0.052
         // How far light spreads into the silicone around each LED. Real ones
         // diffuse through the rubber rather than ending at a hard edge.
         #define LED_BLEED 0.058
-        #define GROOVE_HALF_W 0.053
+        // The valley moulded into the model (scripts/model/reshape-grooves.py):
+        // a raised cosine across, eased ramps at each end along.
+        #define VALLEY_HALF_W 0.1586
+        #define VALLEY_IN vec2( 0.2776, 0.4660 )
+        #define VALLEY_OUT vec2( 0.6842, 0.8527 )
+        #define VALLEY_SHADE 0.86
 
         // three declares normalMatrix only in the vertex prefix, but WebGL
         // uniforms are per-program, so redeclaring it here picks up the value.
@@ -771,16 +735,14 @@ function patchLedMaterial(
         struct Groove {
           float armF;
           float along;   // distance along the groove axis
-          float dv;      // signed offset across the channel
-          float dist;    // distance to the nearest LED centre
-          float idx;     // which LED that is
+          float dv;      // signed offset across the groove
           vec2 u;        // groove axis in XZ
-          vec2 v;        // across-channel direction in XZ
+          vec2 v;        // across-groove direction in XZ
         };
 
-        // Single source of truth for groove and LED placement. Shading, normals
-        // and emission all read from here so the channel, the well and the light
-        // sitting in it cannot drift apart.
+        // Single source of truth for groove and LED placement. Shading and
+        // emission both read from here so the valley and the light sitting in
+        // it cannot drift apart.
         //
         // Histogramming lit vertices puts the four grooves on the axes
         // (0/90/180/270), so the angle snaps to them — binning between them
@@ -796,31 +758,21 @@ function patchLedMaterial(
           g.v = vec2( g.u.y, -g.u.x );
 
           g.along = dot( vObjPos.xz, g.u );
-          float t = clamp( ( g.along - uBand.x ) / ( uBand.y - uBand.x ), 0.0, 1.0 );
-          g.idx = min( floor( t * LED_COUNT ), LED_COUNT - 1.0 );
-
-          float centerAlong = mix( uBand.x, uBand.y, ( g.idx + 0.5 ) / LED_COUNT );
           g.dv = dot( vObjPos.xz, g.v );
-          g.dist = length( vec2( g.along - centerAlong, g.dv ) );
           return g;
         }
 
-        // Signed distance to the moulded slot. A capsule, not a box: crossing
-        // two 1-D falloffs gives hard corners, which showed up as a rectangle
-        // sitting inside the model's rounded channel.
-        float channelSDF( Groove g ) {
-          float mid = ( uBand.x + uBand.y ) * 0.5;
-          float halfSeg = ( uBand.y - uBand.x ) * 0.5 + 0.048 - GROOVE_HALF_W;
-          float x = max( abs( g.along - mid ) - halfSeg, 0.0 );
-          return length( vec2( x, g.dv ) ) - GROOVE_HALF_W;
+        float easeRamp( float t ) {
+          return 0.5 - 0.5 * cos( PI * clamp( t, 0.0, 1.0 ) );
         }
 
-        // 1 on the channel floor, falling to 0 outside it. The falloff is wide
-        // so the occlusion ramps up to the model's own groove edge instead of
-        // drawing an edge of its own.
-        float channelMask( Groove g ) {
-          return ( 1.0 - smoothstep( -0.03, 0.014, channelSDF( g ) ) )
-               * step( 0.0, vObjPos.y );
+        // How deep the valley is here, as a share of its deepest: 1 on the
+        // floor, 0 on the dome. The same shape as the mesh.
+        float valley( Groove g ) {
+          float across = 0.5 + 0.5 * cos( PI * min( abs( g.dv ) / VALLEY_HALF_W, 1.0 ) );
+          float along = easeRamp( ( g.along - VALLEY_IN.x ) / ( VALLEY_IN.y - VALLEY_IN.x ) )
+                      * ( 1.0 - easeRamp( ( g.along - VALLEY_OUT.x ) / ( VALLEY_OUT.y - VALLEY_OUT.x ) ) );
+          return across * along * step( 0.0, vObjPos.y );
         }
 
 
@@ -831,7 +783,6 @@ function patchLedMaterial(
           c = mix( c, uLed1, step( 0.5, i ) );
           c = mix( c, uLed2, step( 1.5, i ) );
           c = mix( c, uLed3, step( 2.5, i ) );
-          c = mix( c, uLed4, step( 3.5, i ) );
           return c;
         }
 
@@ -846,7 +797,7 @@ function patchLedMaterial(
         // dragging never leaves one half-lit.
         vec3 ledGlow( Groove g, float nLit ) {
           vec3 glow = vec3( 0.0 );
-          for ( int k = 0; k < 5; k++ ) {
+          for ( int k = 0; k < 4; k++ ) {
             float i = float( k );
             float c = mix( uBand.x, uBand.y, ( i + 0.5 ) / LED_COUNT );
             float d = length( vec2( g.along - c, g.dv ) );

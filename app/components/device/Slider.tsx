@@ -13,7 +13,7 @@ interface SliderProps {
 const LED_COUNT = LED_PALETTE.length;
 const KEY_STEP = 1 / LED_COUNT;
 
-/** A flat copy of one groove: five LEDs that fill from the hub outward, lit in
+/** A flat copy of one groove: four LEDs that fill from the hub outward, lit in
  *  the same cyan-to-magenta ramp. It is also the keyboard and screen reader
  *  route to the mix, which the 3D canvas cannot offer. */
 export function Slider({ stemName, audioEngine }: SliderProps) {

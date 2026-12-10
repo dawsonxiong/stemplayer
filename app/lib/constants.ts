@@ -5,12 +5,12 @@ export const STEMS = {
   other: { label: "Other", index: 3 },
 } as const;
 
-// The device's LEDs, hub to rim, measured from the LEDs in the official
-// how-to video (products.stemplayer.com): orange-red, red, pink, blue, cyan.
-// Every groove shows the same ramp, so colour says how loud a stem is, not
-// which stem it is. The model's baked map (a cyan→magenta ramp) doesn't match
-// the real device, so it isn't used.
-export const LED_PALETTE = ["#EA4C29", "#ED4A58", "#EA5A7A", "#6B91DA", "#04D0D8"] as const;
+// The device's LEDs, hub to rim. It has four in each groove (STEM's own
+// product shots and Stem Desktop, which drives them, both show four). The
+// colours are measured from the official how-to video
+// (products.stemplayer.com): orange-red, pink, blue, cyan. Every groove shows
+// the same ramp, so colour says how loud a stem is, not which stem it is.
+export const LED_PALETTE = ["#EA4C29", "#EA5A7A", "#6B91DA", "#04D0D8"] as const;
 
 export type StemName = keyof typeof STEMS;
 
