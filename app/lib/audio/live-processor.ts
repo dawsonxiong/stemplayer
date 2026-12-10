@@ -62,8 +62,11 @@ type WorkletScope = {
 };
 const scope = globalThis as unknown as WorkletScope;
 
-/** Samples behind the playhead kept for a short seek back. */
-const KEEP_BEHIND = 2 * 44100;
+/** Seconds behind the playhead kept for a short seek back. */
+const KEEP_BEHIND_SECONDS = 2;
+/** The most kept for a loop or its pending in point: ~23 MB for four stereo
+ *  stems. A longer loop's start is decoded again when it comes round. */
+const MAX_RETAIN_SECONDS = 32;
 const STATE_EVERY = 8;
 const PLAYHEAD_EVERY = 16;
 const WINDOW = 4096;
@@ -191,10 +194,11 @@ class LivePlayer extends scope.AudioWorkletProcessor {
   }
 
   private prune(): void {
-    let keep = this.pos - KEEP_BEHIND;
+    const rate = this.opts.sourceRate;
+    let keep = this.pos - KEEP_BEHIND_SECONDS * rate;
     if (this.retainFrom !== null) keep = Math.min(keep, this.retainFrom);
     if (this.loopStart !== null) keep = Math.min(keep, this.loopStart);
-    keep -= 4;
+    keep = Math.max(keep, this.pos - MAX_RETAIN_SECONDS * rate) - 4;
     for (const s of this.stems) {
       while (s.blocks.length > 1 && s.blocks[0].start + s.blocks[0].l.length < keep)
         s.blocks.shift();
@@ -207,7 +211,19 @@ class LivePlayer extends scope.AudioWorkletProcessor {
     this.winL.fill(0, 0, n);
     this.winR.fill(0, 0, n);
     const to = from + n;
-    for (const b of s.blocks) {
+    const blocks = s.blocks;
+    // Blocks come in order: start a few before the first that begins after
+    // `from`. A stem decoded again from its frame (a new encoding) overlaps
+    // the last block by up to a frame, and the later block wins there.
+    let below = 0;
+    let above = blocks.length;
+    while (below < above) {
+      const mid = (below + above) >> 1;
+      if (blocks[mid]!.start <= from) below = mid + 1;
+      else above = mid;
+    }
+    for (let i = Math.max(0, below - 3); i < blocks.length; i++) {
+      const b = blocks[i]!;
       const bEnd = b.start + b.l.length;
       if (bEnd <= from) continue;
       if (b.start >= to) break;

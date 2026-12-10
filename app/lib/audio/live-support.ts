@@ -1,5 +1,7 @@
 /** Whether to play a song while it's still being separated (live playback),
- *  rather than once its stems are done.
+ *  rather than once its stems are done; and whether finished songs play
+ *  through the same worklet player, sample-locked, rather than through four
+ *  <audio> elements.
  *
  *  On unless turned off: `?live=0` (or `?live=1`), or
  *  `localStorage["stemplayer:live"] = "0"`, over the build's default,
@@ -47,10 +49,16 @@ function supported(): boolean {
   return modules;
 }
 
-let cached: boolean | null = null;
+let canPlay: boolean | null = null;
+
+/** The worklet player can run here. `?worklet=0` turns it off in one
+ *  browser, for comparing with the <audio> elements; live playback needs it. */
+export function workletSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  canPlay ??= new URLSearchParams(window.location.search).get("worklet") !== "0" && supported();
+  return canPlay;
+}
 
 export function liveEnabled(): boolean {
-  if (typeof window === "undefined") return false;
-  cached ??= requested() && supported();
-  return cached;
+  return workletSupported() && requested();
 }

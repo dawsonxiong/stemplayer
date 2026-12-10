@@ -7,7 +7,8 @@ const MIN_LOOP_SECONDS = 0.25;
 export function cycleLoop(audioEngine: AudioEngine | null) {
   if (!audioEngine) return;
   const { loop, setLoop } = usePlayerStore.getState();
-  const now = audioEngine.currentTime;
+  // What was heard when the key went down, not what the player has read ahead.
+  const now = audioEngine.heardTime;
 
   if (loop.start === null) {
     setLoop({ start: now, end: null });

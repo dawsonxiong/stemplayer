@@ -31,7 +31,7 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
   useAnimationFrame(
     useCallback(() => {
       if (!audioEngine || isSeeking) return;
-      setCurrentTime(audioEngine.currentTime);
+      setCurrentTime(audioEngine.heardTime);
       setDuration(audioEngine.duration);
     }, [audioEngine, isSeeking, setCurrentTime, setDuration]),
     isPlaying,

@@ -1,14 +1,14 @@
 import type { StemName } from "../constants";
 import { LIVE_STEMS, type LiveHeader } from "../live-protocol";
 import { EffectsChain, type EffectsSettings } from "./effects";
-import type { ToDecoder } from "./live-decoder.worker";
+import type { FromDecoder, ToDecoder } from "./live-decoder.worker";
 import type { FromPlayerNode, PlayerOptions, ToPlayer } from "./live-processor";
 // Vite bundles the worklet on its own and hands back its URL; the linter
 // can't see through the query.
 // oxlint-disable-next-line import/default
 import processorUrl from "./live-processor.ts?worker&url";
 import type { LiveSession } from "./live";
-import { liveEnabled } from "./live-support";
+import { workletSupported } from "./live-support";
 import { MixRecorder } from "./recorder";
 
 interface StemNode {
@@ -27,12 +27,38 @@ const LIVE_RATE = 44100;
  *  waiting for more than this costs nothing once it arrives. */
 const LIVE_PREBUFFER_SECONDS = 1;
 const LIVE_RESUME_SECONDS = 1;
+/** LAME's encoder delay plus mpg123's decoder delay, in samples: where the
+ *  song's first sample sits in a decoded stem. The worklet player cuts it;
+ *  <audio> elements play it, so they're read and set this much later. Kept
+ *  in step with DEFAULT_ENCODER_DELAY in live-decoder.worker.ts, which the
+ *  main thread can't import without bundling the decoder. */
+const ENCODER_DELAY = 1105;
+const MEDIA_DELAY_SECONDS = ENCODER_DELAY / LIVE_RATE;
+/** How long a finished song's files may take to start before the <audio>
+ *  elements play them instead. */
+const FILES_START_MS = 20_000;
+/** Seconds of the worklet's reports kept, to tell what's being heard. */
+const REPORTS_SECONDS = 2;
 
-/** The stems while they stream: decoded in a worker, played by one worklet
- *  node with an output per stem (live-processor.ts). */
+/** A report of the worklet's: where it was reading, when. */
+interface Report {
+  ctxTime: number;
+  /** Source samples. */
+  pos: number;
+  /** Moving on from there, at `rate`. */
+  moving: boolean;
+  rate: number;
+}
+
+/** The stems played by one worklet node with an output per stem
+ *  (live-processor.ts), decoded in a worker: from the live stream while a
+ *  song separates, or from its finished files. */
 interface LivePlayback {
-  session: LiveSession;
+  /** The live stream; null playing from files. */
+  session: LiveSession | null;
   worker: Worker;
+  /** The worklet's end of the channel to the decoder, until it's handed over. */
+  port: MessagePort;
   node: AudioWorkletNode | null;
   trims: GainNode[];
   header: LiveHeader | null;
@@ -45,6 +71,10 @@ interface LivePlayback {
   rate: number;
   loop: { start: number; end: number } | null;
   duration: number;
+  /** Recent reports, oldest first, for `heardTime`. */
+  reports: Report[];
+  /** The files, to fall back to <audio> elements if fetching them fails. */
+  files: { stems: Record<string, string>; gains: Record<string, number> } | null;
 }
 
 type Navigator_ = Navigator & { audioSession?: { type: string } };
@@ -74,8 +104,10 @@ export class AudioEngine {
   private preferredRate: number | undefined;
   private worklet: Promise<void> | null = null;
   private live: LivePlayback | null = null;
-  /** "media": four audio elements, the finished files. "live": the stream. */
-  mode: "media" | "live" = "media";
+  /** "live": the worklet player, from the stream. "files": the worklet
+   *  player, from the finished files. "media": four audio elements, the
+   *  fallback where the worklet player can't run. */
+  mode: "media" | "live" | "files" = "media";
   /** Called when playback reaches the end of the track. */
   onEnded: (() => void) | null = null;
   /** Called when live playback runs out of audio, and when it carries on. */
@@ -83,10 +115,10 @@ export class AudioEngine {
 
   private getContext(): AudioContext {
     if (!this.ctx) {
-      // At the live player's rate whenever live playback may be used, even if
-      // a song plays from its files first: the context is made once, and the
-      // live player only plays without resampling at its own rate.
-      this.preferredRate ??= liveEnabled() ? LIVE_RATE : undefined;
+      // At the worklet player's rate wherever it can run, live or not: the
+      // context is made once, the player only plays without resampling at
+      // its own rate, and iOS needs 44.1 kHz to play through the silent switch.
+      this.preferredRate ??= workletSupported() ? LIVE_RATE : undefined;
       try {
         this.ctx = new AudioContext(
           this.preferredRate ? { sampleRate: this.preferredRate } : undefined,
@@ -131,6 +163,27 @@ export class AudioEngine {
     });
   }
 
+  /** Loads a finished song: through the worklet player where it runs, so
+   *  the stems stay sample-locked and loops wrap to the sample; else, or if
+   *  that fails to start, through <audio> elements. */
+  async load(
+    urls: Record<string, string>,
+    gains: Record<string, number> = {},
+    { keepMix = false } = {},
+  ): Promise<void> {
+    if (workletSupported()) {
+      try {
+        await this.loadFiles(urls, gains, { keepMix });
+        return;
+      } catch (err) {
+        if (err instanceof ReplacedError) throw err;
+        console.warn("The worklet player couldn't start; playing the files instead", err);
+      }
+    }
+    await this.loadStems(urls, gains, { keepMix });
+  }
+
+  /** The <audio> element player: the fallback. */
   async loadStems(
     urls: Record<string, string>,
     gains: Record<string, number> = {},
@@ -219,7 +272,102 @@ export class AudioEngine {
    *  `autoplay` it has started by then. Rejects if the stream fails before
    *  a byte arrives, or another song is loaded first. */
   async loadLive(session: LiveSession, { autoplay }: { autoplay: boolean }): Promise<void> {
-    this.dispose();
+    const live = this.newPlayer(session);
+    const tell = (message: ToDecoder, transfer: Transferable[] = []) =>
+      live.worker.postMessage(message, transfer);
+
+    session.listen({
+      header: (header) => {
+        live.header = header;
+        // Stored 6 dB down: each trim turns its stem back up.
+        const restore = header.gain > 0 && header.gain <= 1 ? 1 / header.gain : 1;
+        for (const trim of live.trims) trim.gain.value = restore;
+        live.duration = header.durationHint ?? 0;
+      },
+      data: (stem, bytes) => tell({ type: "bytes", stem, bytes }, [bytes.buffer]),
+      reset: () => LIVE_STEMS.forEach((_, stem) => tell({ type: "replace", stem, gainNorm: 1 })),
+      ended: (stem) => {
+        tell({ type: "end", stem });
+        this.settleDuration(live);
+      },
+    });
+
+    // Nothing came at all: let the finished files win instead.
+    const failed = session.settled.then(() => {
+      if (session.received.every((r) => r === 0)) throw new Error(session.failure ?? "ended");
+    });
+    await this.startPlayer(live, autoplay, failed);
+    performance.mark("live:start");
+  }
+
+  /** Plays a finished song's files through the worklet player, which the
+   *  decoder worker fetches itself: from the start, and from wherever a seek
+   *  lands ahead of what has arrived. Resolves once it can play. */
+  async loadFiles(
+    urls: Record<string, string>,
+    gains: Record<string, number> = {},
+    { keepMix = false } = {},
+  ): Promise<void> {
+    const missing = LIVE_STEMS.filter((name) => !urls[name]);
+    if (missing.length > 0) throw new Error(`No ${missing.join(", ")} stem`);
+    const live = this.newPlayer(null, { keepMix });
+    live.files = { stems: urls, gains };
+    // Each stem's stored level, undone in its trim.
+    LIVE_STEMS.forEach((name, i) => {
+      const gain = gains[name];
+      live.trims[i]!.gain.value = gain && gain > 0 && gain <= 1 ? 1 / gain : 1;
+    });
+
+    // Each stem's length comes with its first response; the longest is the song's.
+    const seconds: (number | null)[] = LIVE_STEMS.map(() => null);
+    let started = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ready = new Promise<void>((resolve, reject) => {
+      live.worker.onmessage = (event: MessageEvent<FromDecoder>) => {
+        const m = event.data;
+        if (m.type === "length") {
+          seconds[m.stem] = m.seconds;
+          if (seconds.every((s) => s !== null)) {
+            live.duration = Math.max(...(seconds as number[]));
+            resolve();
+          }
+        } else if (m.type === "failed") {
+          const err = new Error(`Couldn't fetch ${LIVE_STEMS[m.stem]}: ${m.message}`);
+          // Once playing, the <audio> elements carry on; before, `load` falls back.
+          if (started) void this.toMedia(live, err);
+          else reject(err);
+        }
+      };
+      timer = setTimeout(
+        () => reject(new Error("The files took too long to start")),
+        FILES_START_MS,
+      );
+    });
+    // Rejections after it started are handled above.
+    ready.catch(() => {});
+
+    try {
+      live.worker.postMessage({
+        type: "files",
+        urls: LIVE_STEMS.map((name) => urls[name]!),
+      } satisfies ToDecoder);
+      await this.startPlayer(
+        live,
+        false,
+        ready.then(() => new Promise<void>(() => {})),
+      );
+      await ready;
+      started = true;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (this.live !== live) throw new ReplacedError();
+  }
+
+  /** A worklet player's graph, before its node: the decoder worker, a trim
+   *  per stem, the stems' gains and analysers, and the recorder. */
+  private newPlayer(session: LiveSession | null, { keepMix = false } = {}): LivePlayback {
+    this.dispose({ keepMix });
     this.restore = new Map();
     const ctx = this.getContext();
     this.setUpBus(ctx);
@@ -228,14 +376,16 @@ export class AudioEngine {
       type: "module",
     });
     const channel = new MessageChannel();
-    const tell = (message: ToDecoder, transfer: Transferable[] = []) =>
-      worker.postMessage(message, transfer);
-    tell({ type: "init", port: channel.port1 }, [channel.port1]);
+    worker.postMessage(
+      { type: "init", port: channel.port1, delay: ENCODER_DELAY } satisfies ToDecoder,
+      [channel.port1],
+    );
 
     const trims = LIVE_STEMS.map(() => ctx.createGain());
     const live: LivePlayback = {
       session,
       worker,
+      port: channel.port2,
       node: null,
       trims,
       header: null,
@@ -247,31 +397,28 @@ export class AudioEngine {
       rate: 1,
       loop: null,
       duration: 0,
+      reports: [],
+      files: null,
     };
     this.live = live;
-    this.mode = "live";
-    LIVE_STEMS.forEach((name, i) => this.addStem(ctx, name, trims[i], null));
-    this._recorder = new MixRecorder(ctx, this.limiter!);
+    this.mode = session ? "live" : "files";
+    LIVE_STEMS.forEach((name, i) => this.addStem(ctx, name, trims[i]!, null));
+    // A take in progress carries on across a switch to the same song's files.
+    if (!keepMix || !this._recorder) this._recorder = new MixRecorder(ctx, this.limiter!);
+    return live;
+  }
 
-    session.listen({
-      header: (header) => {
-        live.header = header;
-        // Stored 6 dB down: each trim turns its stem back up.
-        const restore = header.gain > 0 && header.gain <= 1 ? 1 / header.gain : 1;
-        for (const trim of trims) trim.gain.value = restore;
-        live.duration = header.durationHint ?? 0;
-      },
-      data: (stem, bytes) => tell({ type: "bytes", stem, bytes }, [bytes.buffer]),
-      reset: () => LIVE_STEMS.forEach((_, stem) => tell({ type: "replace", stem, gainNorm: 1 })),
-      ended: (stem) => {
-        tell({ type: "end", stem });
-        this.settleDuration(live);
-      },
-    });
-
+  /** Starts a player's worklet node. Resolves once enough of every stem is
+   *  decoded to start; rejects if `failed` does first, or another song is
+   *  loaded. */
+  private async startPlayer(
+    live: LivePlayback,
+    autoplay: boolean,
+    failed: Promise<unknown>,
+  ): Promise<void> {
     if (!this.worklet) this.prime();
     await this.worklet;
-    if (this.live !== live) throw new Error("Replaced by another song");
+    if (this.live !== live) throw new ReplacedError();
 
     const options: PlayerOptions = {
       prebuffer: LIVE_PREBUFFER_SECONDS * LIVE_RATE,
@@ -279,34 +426,40 @@ export class AudioEngine {
       autoplay,
       sourceRate: LIVE_RATE,
     };
-    const node = new AudioWorkletNode(ctx, "live-player", {
+    const node = new AudioWorkletNode(this.getContext(), "live-player", {
       numberOfInputs: 0,
       numberOfOutputs: LIVE_STEMS.length,
       outputChannelCount: LIVE_STEMS.map(() => 2),
       processorOptions: options,
     });
     live.node = node;
-    this.toPlayer({ type: "port", port: channel.port2 }, [channel.port2]);
-    trims.forEach((trim, i) => node.connect(trim, i));
+    this.toPlayer({ type: "port", port: live.port }, [live.port]);
+    live.trims.forEach((trim, i) => node.connect(trim, i));
 
     await new Promise<void>((resolve, reject) => {
       node.port.onmessage = (event: MessageEvent<FromPlayerNode>) => {
         const m = event.data;
         if (m.type === "primed") {
-          performance.mark("live:start");
           // Its state report follows; say so now, for whoever's waiting.
           live.playing = autoplay;
           resolve();
         } else this.fromPlayer(live, m);
       };
-      // Nothing came at all: let the finished files win instead.
-      void session.settled.then(() => {
-        if (session.received.every((r) => r === 0)) reject(new Error(session.failure ?? "ended"));
-      });
+      failed.then(() => {}, reject);
     });
-    if (this.live !== live) throw new Error("Replaced by another song");
+    if (this.live !== live) throw new ReplacedError();
     node.port.onmessage = (event: MessageEvent<FromPlayerNode>) =>
       this.fromPlayer(live, event.data);
+  }
+
+  /** Fetching a stem's file failed mid-song: carry on from <audio> elements
+   *  at the same place, with the same mix. */
+  private async toMedia(live: LivePlayback, err: Error): Promise<void> {
+    if (this.live !== live || !live.files) return;
+    console.warn("Lost a stem's file; playing through <audio> elements instead", err);
+    await this.switchTo(() =>
+      this.loadStems(live.files!.stems, live.files!.gains, { keepMix: true }),
+    );
   }
 
   private fromPlayer(live: LivePlayback, m: FromPlayerNode): void {
@@ -325,6 +478,7 @@ export class AudioEngine {
     live.ctxTime = m.ctxTime;
     live.playing = m.playing;
     live.buffering = m.buffering;
+    this.report(live, m.ctxTime, m.pos, m.playing && !m.buffering);
     if (m.buffering !== wasBuffering) {
       // A take holds while there's nothing to hear, as it does when paused.
       if (m.buffering) this._recorder?.pause();
@@ -340,7 +494,7 @@ export class AudioEngine {
   /** Duration from what's arrived, once every stem has. */
   private settleDuration(live: LivePlayback, bytes?: number[]): void {
     const { session, header } = live;
-    if (!header) return;
+    if (!session || !header) return;
     const lengths =
       bytes ?? LIVE_STEMS.map((_, i) => (session.complete(i) ? session.received[i] : 0));
     if (lengths.some((n) => n === 0)) return;
@@ -356,7 +510,7 @@ export class AudioEngine {
    *  back to `handOver`. */
   async completeLive(load: { stems: Record<string, string>; gains?: Record<string, number> }) {
     const live = this.live;
-    if (!live || this.mode !== "live") return;
+    if (!live || !live.session) return;
     const { session, worker } = live;
     // END goes before the upload, so it's normally here already.
     if (!session.done) await Promise.race([session.settled, sleep(3000)]);
@@ -447,12 +601,18 @@ export class AudioEngine {
   /** Switches from live playback to the finished files, at the same place
    *  and with the same mix: the fallback when the stream can't be completed. */
   async handOver(load: { stems: Record<string, string>; gains?: Record<string, number> }) {
+    await this.switchTo(() => this.load(load.stems, load.gains, { keepMix: true }));
+  }
+
+  /** Loads the same song another way, carrying on at the same place, speed
+   *  and loop, playing or not. */
+  private async switchTo(loadIt: () => Promise<void>): Promise<void> {
     const live = this.live;
     const at = this.currentTime;
     const playing = this.isPlaying;
     const rate = live?.rate ?? 1;
     const loop = live?.loop ?? null;
-    await this.loadStems(load.stems, load.gains, { keepMix: true });
+    await loadIt();
     this.setSpeed(rate);
     if (loop) this.setLoop(loop.start / LIVE_RATE, loop.end / LIVE_RATE);
     this.seek(at);
@@ -480,6 +640,7 @@ export class AudioEngine {
     if (this.live) {
       this.live.pos = this.currentTime * LIVE_RATE;
       this.live.playing = false;
+      if (this.ctx) this.report(this.live, this.ctx.currentTime, this.live.pos, false);
       this.toPlayer({ type: "pause" });
     }
     for (const [, stem] of this.stems) {
@@ -493,10 +654,11 @@ export class AudioEngine {
       this.live.pos = time * LIVE_RATE;
       this.live.ctxTime = this.ctx.currentTime;
       this.live.ended = false;
+      this.report(this.live, this.ctx.currentTime, this.live.pos, this.live.playing);
       this.toPlayer({ type: "seek", sample: time * LIVE_RATE });
     }
     for (const [, stem] of this.stems) {
-      if (stem.audio) stem.audio.currentTime = time;
+      if (stem.audio) stem.audio.currentTime = time + MEDIA_DELAY_SECONDS;
     }
   }
 
@@ -528,6 +690,9 @@ export class AudioEngine {
         this.live.ctxTime = this.ctx.currentTime;
       }
       this.live.rate = rate;
+      if (this.ctx) {
+        this.report(this.live, this.ctx.currentTime, this.live.pos, this.live.playing);
+      }
       this.toPlayer({ type: "rate", rate });
     }
     for (const [, stem] of this.stems) if (stem.audio) stem.audio.playbackRate = rate;
@@ -603,13 +768,50 @@ export class AudioEngine {
       return live.duration > 0 ? Math.min(t, live.duration) : t;
     }
     const first = this.stems.values().next().value;
-    return first?.audio?.currentTime ?? 0;
+    return Math.max(0, (first?.audio?.currentTime ?? 0) - MEDIA_DELAY_SECONDS);
+  }
+
+  /** Where the song is as it reaches the speakers: `currentTime` less the
+   *  output's latency, which Bluetooth can make 0.15–0.3 s. For what's shown
+   *  and for marking a point in time; `currentTime` is where it's read,
+   *  which seeking, pausing and speed changes carry on from. */
+  get heardTime(): number {
+    const live = this.live;
+    const ctx = this.ctx;
+    if (!live || !ctx || !live.playing || live.buffering) return this.currentTime;
+    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    const at = ctx.currentTime - latency;
+    const reports = live.reports;
+    let r: Report | undefined;
+    for (let i = reports.length - 1; i >= 0; i--) {
+      if (reports[i]!.ctxTime <= at) {
+        r = reports[i];
+        break;
+      }
+    }
+    r ??= reports[0];
+    if (!r) return this.currentTime;
+    let pos = r.pos;
+    if (r.moving) {
+      pos += Math.min(0.25, Math.max(0, at - r.ctxTime)) * r.rate * LIVE_RATE;
+      if (live.loop && pos >= live.loop.end) pos -= live.loop.end - live.loop.start;
+    }
+    const t = pos / LIVE_RATE;
+    return live.duration > 0 ? Math.min(t, live.duration) : t;
+  }
+
+  /** Notes where the worklet was reading at `ctxTime`, for `heardTime`. */
+  private report(live: LivePlayback, ctxTime: number, pos: number, moving: boolean): void {
+    const reports = live.reports;
+    reports.push({ ctxTime, pos, moving, rate: live.rate });
+    while (reports.length > 2 && reports[0]!.ctxTime < ctxTime - REPORTS_SECONDS) reports.shift();
   }
 
   get duration(): number {
     if (this.live) return this.live.duration;
     const first = this.stems.values().next().value;
-    return first?.audio?.duration ?? 0;
+    const duration = first?.audio?.duration ?? 0;
+    return Number.isFinite(duration) ? Math.max(0, duration - MEDIA_DELAY_SECONDS) : 0;
   }
 
   get isPlaying(): boolean {
@@ -620,7 +822,7 @@ export class AudioEngine {
 
   /** Seconds of every stem that have arrived, while playing live. */
   get loaded(): number {
-    return this.live?.session.loaded ?? this.duration;
+    return this.live?.session?.loaded ?? this.duration;
   }
 
   get destination(): AudioNode | null {
@@ -660,7 +862,8 @@ export class AudioEngine {
     const live = this.live;
     if (live) {
       this.live = null;
-      live.session.close();
+      live.session?.close();
+      live.worker.onmessage = null;
       live.worker.terminate();
       if (live.node) {
         live.node.port.onmessage = null;
@@ -670,6 +873,13 @@ export class AudioEngine {
       if (live.buffering) this.onBuffering?.(false);
     }
     this.mode = "media";
+  }
+}
+
+/** Another song was loaded while this one was loading. */
+class ReplacedError extends Error {
+  constructor() {
+    super("Replaced by another song");
   }
 }
 

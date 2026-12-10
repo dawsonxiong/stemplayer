@@ -11,6 +11,7 @@ const SAMPLE_RATES = [44100, 48000, 32000];
 
 export interface FrameInfo {
   length: number;
+  kbps: number;
   samples: number;
   sampleRate: number;
 }
@@ -33,7 +34,7 @@ export function readFrameHeader(bytes: Uint8Array, at: number): FrameInfo | null
   const padding = (b2 >> 1) & 1;
   const samples = v1 ? 1152 : 576;
   const length = Math.floor(((samples / 8) * kbps * 1000) / sampleRate) + padding;
-  return { length, samples, sampleRate };
+  return { length, kbps, samples, sampleRate };
 }
 
 /** Where each complete frame starts in a growing buffer. */
