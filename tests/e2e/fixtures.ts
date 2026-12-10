@@ -37,7 +37,8 @@ export async function stubFinishedJob(page: BrowserContext): Promise<void> {
     }),
   );
 
-  // As R2 serves them: byte ranges, for seeking.
+  // As R2 serves them: byte ranges, which <audio> needs to seek (without
+  // them Chrome starts the file again from 0) and the player uses too.
   await page.route(`${STEM_HOST}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
     const body = readFileSync(dir + name);
