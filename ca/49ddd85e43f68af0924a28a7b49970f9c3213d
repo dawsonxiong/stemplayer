@@ -1,0 +1,19 @@
+app/components/upload/UploadZone.tsx
+  s_6406a7ecc56f0a::t_934c53aa421d77 304,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ca49ddd85e43f68af0924a28a7b49970f9c3213d",
+  "prompts": {},
+  "sessions": {
+    "s_6406a7ecc56f0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffd43f6f-59d7-4a39-8ded-ed6e09562fca",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
