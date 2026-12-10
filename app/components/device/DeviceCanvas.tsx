@@ -3,7 +3,7 @@ import { OrbitControls, ContactShadows, useGLTF } from "@react-three/drei";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { LED_PALETTE, LED_REST, type DeviceColor, type StemName } from "~/lib/constants";
+import { LED_PALETTE, type DeviceColor, type StemName } from "~/lib/constants";
 import { usePlayerStore } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { SCENE_CEILING, SCENE_FLOOR, SCENE_HEIGHT } from "./frame";
@@ -628,15 +628,12 @@ function patchLedMaterial(
   amp: THREE.Vector4,
   center: THREE.Vector3,
   power: { value: number },
-  play: { value: number },
 ) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLevel = { value: level };
     shader.uniforms.uAmp = { value: amp };
     shader.uniforms.uCenter = { value: center };
     shader.uniforms.uOn = power;
-    shader.uniforms.uPlay = play;
-    shader.uniforms.uLedRest = { value: new THREE.Color(LED_REST) };
     shader.uniforms.uDiffuse = material.userData.ledDiffuse ??= { value: 1 };
     shader.uniforms.uBand = { value: new THREE.Vector2(LED_R_MIN, LED_R_MAX) };
     LED_PALETTE.forEach((hex, i) => {
@@ -746,12 +743,12 @@ function patchLedMaterial(
         "#include <common>",
         `#include <common>
         varying vec3 vObjPos;
+        // The LEDs' light, kept out of tone mapping; set in the emissive step.
+        vec3 ledEmit = vec3( 0.0 );
         uniform vec4 uLevel;
         uniform vec4 uAmp;
         uniform vec2 uBand;
         uniform float uOn;
-        uniform float uPlay;
-        uniform vec3 uLedRest;
         uniform float uDiffuse;
         uniform vec3 uLed0;
         uniform vec3 uLed1;
@@ -855,9 +852,6 @@ function patchLedMaterial(
             float d = length( vec2( g.along - c, g.dv ) );
             vec3 lc = ledPalette( i );
             lc = max( mix( vec3( dot( lc, vec3( 0.299, 0.587, 0.114 ) ) ), lc, 1.6 ), 0.0 );
-            // Warm white at rest, as on the real device; the palette only
-            // while a song plays.
-            lc = mix( uLedRest, lc, uPlay );
             float core = 1.0 - smoothstep( LED_RADIUS * 0.15, LED_RADIUS * 0.8, d );
             float halo = exp( -( d * d ) / ( LED_RADIUS * LED_RADIUS * 1.1 ) );
             float bleed = exp( -( d * d ) / ( LED_BLEED * LED_BLEED * 2.5 * uDiffuse * uDiffuse ) );
@@ -893,10 +887,18 @@ function patchLedMaterial(
           // mirrors onto the underside.
           float topOnly = step( 0.0, vObjPos.y );
 
-          totalEmissiveRadiance *=
+          // Held back and added after tone mapping (below): ACES turns bright
+          // saturated light pastel, so the real LEDs' red and blue came out
+          // salmon and baby blue.
+          ledEmit = totalEmissiveRadiance *
             ledGlow( g, nLit ) * topOnly * uOn * ( 0.8 + a * 1.2 );
+          totalEmissiveRadiance = vec3( 0.0 );
         }
         `,
+      )
+      .replace(
+        "#include <tonemapping_fragment>",
+        "#include <tonemapping_fragment>\n        gl_FragColor.rgb += ledEmit;",
       );
   };
   material.needsUpdate = true;
@@ -1052,9 +1054,6 @@ function Device({
   const level = useRef(new THREE.Vector4(1, 1, 1, 1));
   const amp = useRef(new THREE.Vector4(0, 0, 0, 0));
   const power = useRef({ value: 1 });
-  // 0 shows the warm-white rest colour, 1 the stem palette; eased so the
-  // LEDs fade between them when playback starts or stops.
-  const play = useRef({ value: 0 });
   // The shell material can be rebuilt without deviceColor changing (a
   // remount, or a hot reload in dev). Applying the colourway only on colour
   // changes left a rebuilt shell in its default tan while the picker showed
@@ -1105,7 +1104,7 @@ function Device({
         mesh.geometry.computeBoundingBox();
         const center = new THREE.Vector3();
         mesh.geometry.boundingBox!.getCenter(center);
-        patchLedMaterial(mat, level.current, amp.current, center, power.current, play.current);
+        patchLedMaterial(mat, level.current, amp.current, center, power.current);
         shell = { mesh, center };
       }
     });
@@ -1135,14 +1134,10 @@ function Device({
     });
   }, [scene, build, deviceColor]);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock }) => {
     const l = level.current;
     const a = amp.current;
-    const { status, processingProgress, isPlaying } = usePlayerStore.getState();
-
-    const target = isPlaying ? 1 : 0;
-    const p = play.current;
-    p.value = reduceMotion ? target : p.value + (target - p.value) * Math.min(1, delta * 4);
+    const { status, processingProgress } = usePlayerStore.getState();
 
     // While the song separates, the device itself is the progress indicator:
     // each groove fills hub to rim in turn. With reduced motion they hold
