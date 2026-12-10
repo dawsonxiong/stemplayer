@@ -15,7 +15,7 @@ export function ErrorScreen({
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="flex flex-col items-center text-center">
-        <h1 className="text-display text-ink">{message}</h1>
+        <h1 className="font-display text-display text-ink">{message}</h1>
         <p className="mt-2 text-body text-ink-muted">{details}</p>
         {actions && (
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">{actions}</div>

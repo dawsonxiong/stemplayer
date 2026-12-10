@@ -394,7 +394,7 @@ export function Home() {
     // Centred and larger on phones, where it heads the page above the
     // device; left-aligned at the head of the controls on wide screens.
     <div className="flex flex-col items-center gap-1.5 text-center lg:items-start lg:text-left">
-      <p className="line-clamp-3 text-headline text-balance wrap-break-word text-ink lg:text-display">
+      <p className="line-clamp-3 font-display text-headline text-balance wrap-break-word text-ink lg:text-display">
         {songTitle}
       </p>
       {artist && <p className="line-clamp-1 text-body text-ink-muted">{artist}</p>}
@@ -446,17 +446,26 @@ export function Home() {
       {/* A small mark in the top-left corner on phones, so the song's title
           below is what heads the page; full size on wide screens. */}
       <header className="flex w-full max-w-6xl justify-start">
-        {/* The product's own logotype, the one place type is extra bold. */}
-        <h1
-          translate="no"
-          className="flex items-center gap-2.5 text-wordmark-compact text-ink lg:gap-3 lg:text-wordmark"
-        >
-          <DeviceIcon className="size-8 lg:size-10" />
-          {/* "stem" over "player". The space between them isn't drawn in a
-              column, but keeps the name two words for screen readers. */}
-          <span className="flex flex-col">
-            <span>stem</span> <span>player</span>
-          </span>
+        {/* The product’s own logotype, set tight in two lowercase lines. */}
+        <h1 translate="no" className="font-display text-wordmark-compact text-ink lg:text-wordmark">
+          {/* Back to the start. A plain click puts the song away in place, as
+              "Load another song" does; a modified one opens a new tab. */}
+          <a
+            href="/"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              handleNewTrack();
+            }}
+            className="flex items-center gap-2.5 rounded-row transition-opacity hover:opacity-75 lg:gap-3"
+          >
+            <DeviceIcon className="size-8 lg:size-10" />
+            {/* "stem" over "player". The space between them isn't drawn in a
+                column, but keeps the name two words for screen readers. */}
+            <span className="flex flex-col">
+              <span>stem</span> <span>player</span>
+            </span>
+          </a>
         </h1>
       </header>
 
@@ -472,7 +481,7 @@ export function Home() {
           both start at the top. The grid is only as tall as its content and
           centred by its margins. */}
       <div
-        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16`}
+        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16`}
       >
         {trackHeading && (
           <div className="relative z-10 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none">
@@ -511,7 +520,7 @@ export function Home() {
           ) : busy ? (
             <p className="text-body text-ink-muted">Loading your song…</p>
           ) : (
-            <h2 className="text-display text-balance text-ink">
+            <h2 className="font-display text-display text-balance text-ink">
               Split any song into vocals, drums, bass and everything else.
             </h2>
           )}

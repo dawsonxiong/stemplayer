@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap"
         />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
       </head>

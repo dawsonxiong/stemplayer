@@ -5,26 +5,31 @@
    `text-body`, `bg-raised`, `rounded-panel` and so on. Reach for one of them
    rather than an arbitrary value; add a token here if none fits. */
 @theme {
-  /* One family for everything: Manrope, extra bold for the wordmark. */
+  /* Geist throughout. The big type (headlines, the song title, the
+     wordmark) takes `font-display`, so it can get a face of its own by
+     changing one token. */
   --font-*: initial;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
 
   /* Type scale. Each step sets its own line height and tracking, so a size
      class is all a piece of text needs. */
   --text-*: initial;
-  /* Headlines and the song title; grows from 20px on phones to 28px. */
-  --text-display: clamp(1.25rem, 0.9rem + 1.2vw, 1.75rem);
-  --text-display--line-height: 1.25;
-  --text-display--letter-spacing: -0.02em;
+  /* Headlines and the song title; grows from 22px on phones to 34px
+     beside the device on wide screens. */
+  --text-display: clamp(1.375rem, 0.8rem + 1.6vw, 2.125rem);
+  --text-display--line-height: 1.12;
+  --text-display--letter-spacing: -0.035em;
   --text-display--font-weight: 600;
   /* A loaded song's title on phones, where it heads the page alone above
      the device. Wide screens use text-display beside the device. */
   --text-headline: 1.375rem;
-  --text-headline--line-height: 1.25;
-  --text-headline--letter-spacing: -0.02em;
+  --text-headline--line-height: 1.2;
+  --text-headline--letter-spacing: -0.03em;
   --text-headline--font-weight: 600;
-  /* Anything read as a sentence: buttons, list items, notices. */
-  --text-body: 0.875rem;
+  /* Anything read as a sentence: buttons, list items, notices. 14px on
+     phones, 15px on wide screens. */
+  --text-body: clamp(0.875rem, 0.8rem + 0.2vw, 0.9375rem);
   --text-body--line-height: 1.5;
   /* Supporting detail: times, dates, hints, control labels. */
   --text-caption: 0.75rem;
@@ -36,24 +41,26 @@
   --text-micro--font-weight: 500;
 
   /* The Stem Player wordmark beside its icon: "stem" over "player", in
-     lowercase, tight and extra bold. Two lines are as tall as the icon. */
+     lowercase, tight and semibold. Two lines are as tall as the icon. */
   --text-wordmark: 1.125rem;
   --text-wordmark--line-height: 0.95;
-  --text-wordmark--letter-spacing: -0.02em;
-  --text-wordmark--font-weight: 800;
+  --text-wordmark--letter-spacing: -0.03em;
+  --text-wordmark--font-weight: 600;
   /* The same mark tucked into a phone's top-left corner. */
   --text-wordmark-compact: 0.875rem;
   --text-wordmark-compact--line-height: 0.95;
-  --text-wordmark-compact--letter-spacing: -0.02em;
-  --text-wordmark-compact--font-weight: 800;
+  --text-wordmark-compact--letter-spacing: -0.03em;
+  --text-wordmark-compact--font-weight: 600;
 
   --color-*: initial;
   --color-page: #e8e3d4;
   /* Panels and hover fills, one step darker than the page. */
   --color-raised: #ddd8c8;
-  /* Both ink tones clear 4.5:1 on page and raised. */
-  --color-ink: #514e4c;
-  --color-ink-muted: #625d57;
+  /* Ink is the page's darkest value, so headings, buttons and readouts
+     stand clear of the quieter muted tone (12.5:1 against 5.4:1 on the
+     page). Both clear 4.5:1 on page and raised. */
+  --color-ink: #24211e;
+  --color-ink-muted: #5f5951;
   --color-line: rgba(0, 0, 0, 0.12);
   --color-line-strong: rgba(0, 0, 0, 0.2);
   /* The empty track of a slider or scrubber. */
@@ -96,7 +103,7 @@
      hover, as Tailwind's hover: does, or a tapped button stays dark. */
   @media (hover: hover) {
     &:where(:hover:not(:disabled)) {
-      background-color: color-mix(in oklab, var(--color-ink), black 22%);
+      background-color: color-mix(in oklab, var(--color-ink), white 16%);
     }
   }
   &:active {
@@ -183,8 +190,8 @@
   color: var(--color-page);
   @media (hover: hover) {
     &:where(:hover:not(:disabled)) {
-      border-color: color-mix(in oklab, var(--color-ink), black 22%);
-      background-color: color-mix(in oklab, var(--color-ink), black 22%);
+      border-color: color-mix(in oklab, var(--color-ink), white 16%);
+      background-color: color-mix(in oklab, var(--color-ink), white 16%);
     }
   }
 }

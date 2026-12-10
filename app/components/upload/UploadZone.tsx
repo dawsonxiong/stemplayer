@@ -177,12 +177,18 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
   if (!accepting) return null;
 
   const chooseFile = () => inputRef.current?.click();
+  const removeFile = () => {
+    setFile(null);
+    uploading.current?.upload.cancel();
+    uploading.current = null;
+  };
 
   return (
     // Choosing, dropping or pasting only picks the song; Split starts it.
-    // Full width on phones; on wide screens Split sits on the link's line.
+    // One field takes either: a file button at its start, a link in the
+    // rest, and once a file is chosen, the file itself.
     <form
-      className="panel-in flex w-full flex-col gap-3"
+      className="flex w-full flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         split();
@@ -195,135 +201,133 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
         className="hidden"
         onChange={handleChange}
       />
-      {file ? (
-        <div className="flex w-full items-center rounded-full border border-line-strong text-body text-ink lg:w-auto lg:max-w-full lg:self-start">
-          <button
-            type="button"
-            onClick={chooseFile}
-            aria-label={`${file.name}. Choose a different song`}
-            title="Choose a different song"
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-l-full py-2.5 pr-2 pl-5 transition-colors hover:text-ink-muted"
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-              className="shrink-0"
-            >
-              <path d="M9 18V5l12-2v13" />
-              <circle cx="6" cy="18" r="3" />
-              <circle cx="18" cy="16" r="3" />
-            </svg>
-            <span className="truncate">{file.name}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFile(null);
-              uploading.current?.upload.cancel();
-              uploading.current = null;
-            }}
-            aria-label={`Remove ${file.name}`}
-            className="mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-          >
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className={`btn-secondary w-full cursor-pointer justify-center lg:w-auto lg:self-start ${isDragOver ? "border-cyan-ink text-cyan-ink" : ""}`}
-          onClick={chooseFile}
-          aria-describedby={error ? errorId : undefined}
+      <div className="flex w-full items-stretch gap-2">
+        <div
+          className={`link-field flex min-w-0 flex-1 items-center rounded-full border transition-colors ${isDragOver ? "border-cyan-ink" : "border-line-strong focus-within:border-ink-muted"}`}
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" y1="3" x2="12" y2="15" />
-          </svg>
-          {isDragOver ? "Drop to choose it" : "Choose a song"}
-        </button>
-      )}
-
-      {/* In source order the hint follows the field it's about; on wide
-          screens the grid lifts Split up beside the field. */}
-      <div className="grid w-full gap-y-1.5 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-x-3">
-        {/* One song at a time: once a file is chosen the link field steps
-            aside, and the chip's × brings it back. */}
-        {!file && (
-          <div className="link-field flex w-full rounded-full border border-line px-4 transition-colors focus-within:border-line-strong lg:col-start-1 lg:row-start-1">
-            <input
-              type="text"
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              value={link}
-              onChange={(e) => stageLink(e.target.value)}
-              placeholder="or paste a song link…"
-              aria-label="Song link from YouTube, SoundCloud, Spotify or Apple Music"
-              aria-describedby={error ? errorId : undefined}
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-body text-ink placeholder:text-ink-muted"
-            />
-          </div>
-        )}
-        {/* An error takes the hint's place, right under what it's about. Each
-            link error names the sites itself, so the hint isn't missed. */}
-        {error ? (
-          <p
-            id={errorId}
-            role="alert"
-            className="text-caption text-balance text-magenta-ink lg:col-span-2 lg:row-start-2"
-          >
-            {error}
-          </p>
-        ) : (
-          !file && (
-            <p
-              aria-hidden="true"
-              translate="no"
-              className="text-caption text-ink-muted lg:col-span-2 lg:row-start-2"
-            >
-              YouTube, SoundCloud, Spotify or Apple Music
-            </p>
-          )
-        )}
+          {file ? (
+            <>
+              <button
+                type="button"
+                onClick={chooseFile}
+                aria-label={`${file.name}. Choose a different song`}
+                title="Choose a different song"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 self-stretch rounded-l-full pr-2 pl-4 text-body text-ink transition-colors hover:text-ink-muted"
+              >
+                <MusicIcon />
+                <span className="truncate">{file.name}</span>
+              </button>
+              <button
+                type="button"
+                onClick={removeFile}
+                aria-label={`Remove ${file.name}`}
+                title="Remove"
+                className="mr-1.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+              >
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Ends at a hairline, so the button and the link read as two
+                  ways into one field. */}
+              <button
+                type="button"
+                onClick={chooseFile}
+                aria-describedby={error ? errorId : undefined}
+                className={`flex shrink-0 cursor-pointer items-center gap-2 self-stretch rounded-l-full border-r border-line pr-3.5 pl-4 text-body transition-colors hover:bg-raised ${isDragOver ? "text-cyan-ink" : "text-ink"}`}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+                File
+              </button>
+              <input
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={link}
+                onChange={(e) => stageLink(e.target.value)}
+                placeholder={isDragOver ? "Drop to choose it" : "Paste a song link"}
+                aria-label="Song link from YouTube, SoundCloud, Spotify or Apple Music"
+                aria-describedby={error ? errorId : undefined}
+                className="min-w-0 flex-1 bg-transparent py-3 pr-4 pl-3.5 text-body text-ink placeholder:text-ink-muted"
+              />
+            </>
+          )}
+        </div>
+        {/* Outlined until there's a song to split, rather than a faded fill
+            that reads as broken. */}
         <button
           type="submit"
           disabled={!file && !link.trim()}
-          className={`btn-primary mt-1.5 w-full cursor-pointer justify-center px-6 disabled:cursor-not-allowed disabled:opacity-40 lg:mt-0 lg:w-auto lg:row-start-1 ${file ? "lg:col-start-1 lg:justify-self-start" : "lg:col-start-2"}`}
+          className="btn-primary shrink-0 cursor-pointer justify-center border border-transparent px-6 disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-transparent disabled:text-ink-muted"
         >
           Split
         </button>
       </div>
+
+      {/* An error takes the hint's place, right under what it's about. Each
+          link error names the sites itself, so the hint isn't missed. */}
+      {error ? (
+        <p id={errorId} role="alert" className="px-4 text-caption text-balance text-magenta-ink">
+          {error}
+        </p>
+      ) : (
+        <p aria-hidden="true" className="px-4 text-caption text-ink-muted">
+          <span translate="no" className="whitespace-nowrap">
+            YouTube, SoundCloud, Spotify or Apple Music.
+          </span>{" "}
+          <span className="whitespace-nowrap">Up to {MAX_DURATION_MINUTES} minutes.</span>
+        </p>
+      )}
     </form>
+  );
+}
+
+function MusicIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d="M9 18V5l12-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="18" cy="16" r="3" />
+    </svg>
   );
 }
 
