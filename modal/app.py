@@ -778,6 +778,21 @@ def _decode(separator, input_path: str, uploaded: bool):
         raise
 
 
+def _probe_seconds(path: str) -> float | None:
+    """The file's length from its header, or None if ffprobe can't tell."""
+    import subprocess
+
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", path],
+            capture_output=True, text=True, timeout=10,
+        ).stdout  # fmt: skip
+        return float(out.split()[0])
+    except (IndexError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
 def _ffmpeg_blocks(path: str, samplerate: int, channels: int, seconds: float = 2.0):
     """decode_blocks for what libsndfile can't read, as YouTube's Opus and
     AAC: ffmpeg decodes on a pipe, so separating starts at its first block
@@ -1051,6 +1066,14 @@ def _separate(
                     input_path = os.path.join(tmpdir, "input_audio")
                     s3.download_file(bucket, input_r2_key, input_path)
                     duration = None
+                    # The browser checks a file's length, but only if it can
+                    # read it, and a 50 MB MP3 can run for an hour.
+                    probed = _probe_seconds(input_path)
+                    if probed and probed > MAX_DURATION_MINUTES * 60:
+                        raise UserError(
+                            f"That song is over {MAX_DURATION_MINUTES} minutes. "
+                            "Trim it or choose a shorter one."
+                        )
                 input_sha256 = _sha256(input_path)
             progress(15)
 
