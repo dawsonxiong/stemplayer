@@ -1,0 +1,58 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_a61c4054b4c137 16,19-22
+  s_9f2a4b8e4339d6::t_7292f63257203e 15,23
+app/lib/audio/stem-bytes.ts
+  s_9f2a4b8e4339d6::t_24060d2d3cf666 1-176,179
+  s_9f2a4b8e4339d6::t_f6a4269bbe540a 177-178,180-181
+app/lib/audio/stem-bytes.test.ts
+  s_9f2a4b8e4339d6::t_7fed56bc9e96bf 1-74
+app/lib/audio/live-decoder.worker.ts
+  s_9f2a4b8e4339d6::t_c7c96233150c9c 1-2,4-16,18,25-26,30-36,39-41,51-56,73-80,82,88,92-94,98,103,110-112,116,122-126,130-132,137-145,149-154,171-176,186-187,194-198,219-311,318,328-342,344-345,348,352
+  s_9f2a4b8e4339d6::t_e76bec532f2486 347,350-351
+app/lib/audio/engine.ts
+  s_9f2a4b8e4339d6::t_aed1d0417d3ff8 4,11
+  s_9f2a4b8e4339d6::t_f2b1ead7372af0 30-51,53-55,57-58,60-61,74-77,814
+  s_9f2a4b8e4339d6::t_f071665fa71606 107-110
+  s_9f2a4b8e4339d6::t_dd06580d3866b1 275-370,379-382,388,400-401,404-409,411-418,421,657
+  s_9f2a4b8e4339d6::t_ed1f6fb44c83ef 166-186,457,607,785,790,794,804,807
+  s_9f2a4b8e4339d6::t_9b3316d29aaf60 118-121
+  s_9f2a4b8e4339d6::t_72bc8ae7a3c080 429,436-437,448,450,455-456,458-464,481,497,513,604-606,608-609,615,643,661,693-695,771-784,786-789,791-793,795-803,805-806,813,825,865-866,879-885
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_a488a58ce2cfb7 275,330
+app/components/transport/Scrubber.tsx
+  s_9f2a4b8e4339d6::t_e10dd6fc9a6af2 34
+app/lib/audio/decoder-reuse.test.ts
+  s_9f2a4b8e4339d6::t_c257890755b2cc 1-36
+app/lib/audio/live-processor.ts
+  s_9f2a4b8e4339d6::t_03c4d8fdb5edef 65-69,197-198,201,214-226
+app/lib/audio/live-support.ts
+  s_9f2a4b8e4339d6::t_f50895b4ab6840 2-4,52,54-56,58-63
+app/lib/audio/mp3-frames.test.ts
+  s_9f2a4b8e4339d6::t_b3f86def46d5c7 21
+app/lib/audio/mp3-frames.ts
+  s_9f2a4b8e4339d6::t_e3675d44dbb1ca 14,37
+app/lib/loop.ts
+  s_9f2a4b8e4339d6::t_a50c023b9f0bca 10-11
+tests/e2e/fixtures.ts
+  s_9f2a4b8e4339d6::t_c2741a5da974aa 3,11-13,29-30,32-46
+tests/e2e/seek-ahead.spec.ts
+  s_9f2a4b8e4339d6::t_6564e628cebf0d 1-52
+tests/e2e/smoke.spec.ts
+  s_9f2a4b8e4339d6::t_de3b423487ae7d 11-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b5b9dea45ec720d8a5cfbe2af5648b2ed7410af2",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
