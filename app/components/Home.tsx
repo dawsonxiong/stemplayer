@@ -9,7 +9,6 @@ import { MasterVolume } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
-import { PowerButton } from "~/components/transport/PowerButton";
 import { setPower } from "~/lib/mix";
 import { EffectsPanel } from "~/components/effects/EffectsPanel";
 import { UploadZone } from "~/components/upload/UploadZone";
@@ -589,7 +588,6 @@ export function Home() {
               <button type="button" onClick={handleNewTrack} className="btn-secondary">
                 Load another song
               </button>
-              <PowerButton audioEngine={audioEngine} />
               <KeyboardShortcuts />
             </footer>
           )}
