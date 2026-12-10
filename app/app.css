@@ -253,11 +253,12 @@ label,
   outline-offset: 2px;
 }
 
-/* The YouTube link field: the ring goes round the whole pill rather than the
-   bare input inside it. */
+/* The song link field: the ring goes round the whole pill rather than the
+   bare input inside it, and sits on the pill's own border, covering it, so
+   the two don't show as a double outline. */
 .link-field:has(input:focus-visible) {
   outline: 2px solid var(--color-magenta-ink);
-  outline-offset: 2px;
+  outline-offset: -1px;
 }
 .link-field input:focus-visible {
   outline: none;
