@@ -1,0 +1,19 @@
+app/app.css
+  s_b909bfb0c549ca::t_fbd86bb7d5a459 256-258,261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4dacd3bf3858ee8ece4d36d384af51d04c1445ca",
+  "prompts": {},
+  "sessions": {
+    "s_b909bfb0c549ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946b2c5c-41d4-4c1a-89f3-856c6eaeaf79",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
