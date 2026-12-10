@@ -1,0 +1,20 @@
+modal/app.py
+  s_6406a7ecc56f0a::t_d1405ead93c948 781-795
+  s_6406a7ecc56f0a::t_471272a3eed87f 1069-1076
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1c11bc9919c8e800779231d6f3f4fe683c27018a",
+  "prompts": {},
+  "sessions": {
+    "s_6406a7ecc56f0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffd43f6f-59d7-4a39-8ded-ed6e09562fca",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
