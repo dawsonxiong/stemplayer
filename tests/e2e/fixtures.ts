@@ -25,11 +25,25 @@ export async function stubFinishedJob(page: Page): Promise<void> {
     }),
   );
 
-  await page.route(`${STEM_HOST}/*.mp3`, (route) => {
+  // As R2 serves them: byte ranges, which <audio> needs to seek (without
+  // them Chrome starts the file again from 0).
+  await page.route(`${STEM_HOST}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
-    route.fulfill({
-      body: readFileSync(dir + name),
-      headers: { "content-type": "audio/mpeg", "access-control-allow-origin": "*" },
+    const body = readFileSync(dir + name);
+    const headers = {
+      "content-type": "audio/mpeg",
+      "accept-ranges": "bytes",
+      "access-control-allow-origin": "*",
+      "access-control-expose-headers": "content-range, content-length",
+    };
+    const range = (await route.request().headerValue("range"))?.match(/^bytes=(\d+)-(\d*)$/);
+    if (!range) return route.fulfill({ body, headers });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+    return route.fulfill({
+      status: 206,
+      body: body.subarray(start, end + 1),
+      headers: { ...headers, "content-range": `bytes ${start}-${end}/${body.length}` },
     });
   });
 }
