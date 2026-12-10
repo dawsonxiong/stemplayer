@@ -57,10 +57,13 @@ for (const mode of ["worklet", "media"] as const) {
     });
 
     test("a loop keeps playback inside it", async ({ page }) => {
+      // Polled often, so each press lands just after a whole second ticks
+      // over and the out point stays well clear of the next one.
+      const often = { timeout: 10_000, intervals: [50] };
       await page.getByRole("button", { name: "Play" }).click();
-      await expect.poll(() => shownSeconds(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
+      await expect.poll(() => shownSeconds(page), often).toBeGreaterThanOrEqual(2);
       await page.keyboard.press("l"); // in point, at ~2 s
-      await expect.poll(() => shownSeconds(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(4);
+      await expect.poll(() => shownSeconds(page), often).toBeGreaterThanOrEqual(4);
       await page.keyboard.press("l"); // out point, at ~4 s
 
       // Past the out point's time again, playback is still inside the loop.
