@@ -1,0 +1,19 @@
+playwright.config.ts
+  s_9f2a4b8e4339d6::t_ba0cec9c5ba999 20-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5cb90d1f8ef04ad7f1c7d35017eda624994545b1",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
