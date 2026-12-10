@@ -17,7 +17,16 @@ export default defineConfig({
       name: "chromium",
       use: {
         ...devices["Desktop Chrome"],
-        launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
+        launchOptions: {
+          args: [
+            "--autoplay-policy=no-user-gesture-required",
+            // No WebGL, so no 3D device: CI runners have no GPU, and drawing
+            // it in software starved the page (a click took 7 s, the loop's
+            // 20 ms timer stalled). These tests are about playback; the
+            // sliders and transport are plain DOM and work without it.
+            "--disable-3d-apis",
+          ],
+        },
       },
     },
   ],
