@@ -59,12 +59,12 @@ for (const mode of ["worklet", "media"] as const) {
     test("a loop keeps playback inside it", async ({ page }) => {
       await page.getByRole("button", { name: "Play" }).click();
       await expect.poll(() => shownSeconds(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
-      await page.keyboard.press("l"); // in point
+      await page.keyboard.press("Shift+L"); // in point, by hand
       await expect.poll(() => shownSeconds(page), { timeout: 10_000 }).toBeGreaterThanOrEqual(4);
       // The time shown can trail playback where frames are slow (CI renders
       // WebGL in software), so the out point is wherever this press lands.
       const out = await shownSeconds(page);
-      await page.keyboard.press("l"); // out point
+      await page.keyboard.press("Shift+L"); // out point
 
       // Over twice the loop's length: it wraps back at least once, and never
       // runs on far past where it was set.

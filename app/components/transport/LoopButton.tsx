@@ -1,5 +1,5 @@
 import type { AudioEngine } from "~/lib/audio/engine";
-import { cycleLoop } from "~/lib/loop";
+import { toggleLoop } from "~/lib/loop";
 import { usePlayerStore } from "~/lib/store";
 
 interface LoopButtonProps {
@@ -8,15 +8,22 @@ interface LoopButtonProps {
 
 export function LoopButton({ audioEngine }: LoopButtonProps) {
   const loop = usePlayerStore((s) => s.loop);
+  const hasGrid = usePlayerStore((s) => (s.analysis?.beats.length ?? 0) >= 2);
   const pending = loop.start !== null && loop.end === null;
   const active = loop.end !== null;
 
-  const label = active ? "Clear loop" : pending ? "Set loop end" : "Set loop start";
+  const label = active
+    ? "Clear loop"
+    : pending
+      ? "Set loop end"
+      : hasGrid
+        ? "Loop 4 beats"
+        : "Set loop start";
 
   return (
     <button
       type="button"
-      onClick={() => cycleLoop(audioEngine)}
+      onClick={() => toggleLoop(audioEngine)}
       // Dashed while waiting for the out point, solid once the loop is set.
       className={`btn-icon ${pending ? "border-dashed" : ""} ${active || pending ? "border-cyan-ink" : ""}`}
       // The label already names the next action; "pressed" on top of it would
