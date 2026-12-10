@@ -301,9 +301,9 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
       ) : (
         <p aria-hidden="true" className="px-4 text-caption text-ink-muted">
           <span translate="no" className="whitespace-nowrap">
-            YouTube, SoundCloud, Spotify or Apple Music.
+            YouTube, SoundCloud, Spotify or Apple Music,
           </span>{" "}
-          <span className="whitespace-nowrap">Up to {MAX_DURATION_MINUTES} minutes.</span>
+          <span className="whitespace-nowrap">up to {MAX_DURATION_MINUTES} minutes.</span>
         </p>
       )}
     </form>
