@@ -1,0 +1,35 @@
+scripts/model/reshape-grooves.py
+  s_4e774987a25281::t_cc07c715615d82 211-217
+  s_4e774987a25281::t_00850d8abdad75 1-2,7-12,15,19,27,29-43,47,50-59,61-71,130-131,134-137,139-143,146-151,176,179,181-182,191,206-207,218,220,223-229,231,250,252-255
+  s_4e774987a25281::t_9badc5ae513fb4 3-6,13-14,16-18,20-26,28,44-46,48-49,60,72-129,132-133,138,144-145,152-175,177-178,180,183-190,192-205,208-210,219,221-222,230,233,251
+  s_4e774987a25281::t_87aa01a3d0a273 232,234-249
+  s_4e774987a25281::t_67548e482dc102 256-257
+app/app.css
+  s_4e774987a25281::t_e6afbe5c9c2060 331
+app/components/device/DeviceCanvas.tsx
+  s_4e774987a25281::t_6df1c4115427b9 28-33,175-180,193-195,212-214,673-675,680-683,689,693,717-720,724-729,738,740,743-745,765-766,769-775,800
+app/components/device/DeviceLoader.tsx
+  s_4e774987a25281::t_4d9dc45ce096b5 3
+app/components/device/Slider.tsx
+  s_4e774987a25281::t_c035d8c6ad4596 16
+app/components/ui/LedDots.tsx
+  s_4e774987a25281::t_9996549bfb8595 5
+app/lib/constants.ts
+  s_4e774987a25281::t_63f5e24b742598 8-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e3d64561a9d1b9cb718b1256eeb5028e90f2d0a",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
