@@ -3,7 +3,7 @@ import { OrbitControls, ContactShadows, useGLTF } from "@react-three/drei";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { LED_PALETTE, type DeviceColor, type StemName } from "~/lib/constants";
+import { LED_PALETTE, LED_REST, type DeviceColor, type StemName } from "~/lib/constants";
 import { usePlayerStore } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { SCENE_CEILING, SCENE_FLOOR, SCENE_HEIGHT } from "./frame";
@@ -54,8 +54,9 @@ interface Colorway {
 
 const COLORWAYS: Record<DeviceColor, Colorway> = {
   tan: {
-    // Solved so the body map's flat tone (#b7967f) comes out as #aa8d80.
-    tint: [0.849, 0.873, 1.017],
+    // Matched to the official turntable video, face-on: the shell renders
+    // #a38678 against the real #a38779.
+    tint: [0.63, 0.66, 0.81],
     roughness: 0.62,
     transmission: 0,
     thickness: 0,
@@ -65,7 +66,8 @@ const COLORWAYS: Record<DeviceColor, Colorway> = {
     ledDiffuse: 1,
   },
   bao: {
-    tint: [1.45, 2.2, 3.0],
+    // A neutral light grey, not warm: renders #d0d0cf against the real #d1d1d1.
+    tint: [1.4, 2.35, 3.5],
     roughness: 0.58,
     transmission: 0,
     thickness: 0,
@@ -75,18 +77,18 @@ const COLORWAYS: Record<DeviceColor, Colorway> = {
     ledDiffuse: 1,
   },
   clear: {
-    // The real Clear is milky, cool-white silicone: bright, softly glossy, with
-    // the LEDs glowing through and the internals showing only as vague shapes.
-    // Transmission alone darkens it (there's nothing bright behind the device
-    // to see through), so the brightness comes from a light cool tint and the
-    // translucency from a little transmission plus wider LED glow.
-    tint: [1.5, 2.35, 3.5],
-    roughness: 0.55,
-    transmission: 0.35,
-    thickness: 0.9,
-    clearcoat: 0.3,
-    attenuation: "#E8EDF1",
-    attenuationDistance: 2.0,
+    // The real Clear is a light, slightly green-grey frosted silicone: the
+    // board, the channel under each LED strip and the ring round the button
+    // show through faintly. Matched to the official in-hand photo on a light
+    // page: the shell renders #c1c7c2 against the real #c3c8c3.
+    tint: [1.75, 3.25, 4.5],
+    // Lower and it reads as polished chrome; higher and the parts blur away.
+    roughness: 0.45,
+    transmission: 0.45,
+    thickness: 0.6,
+    clearcoat: 0.2,
+    attenuation: "#D9DBDE",
+    attenuationDistance: 2.2,
     ledDiffuse: 1.3,
   },
 };
@@ -109,6 +111,99 @@ function applyColorway(mat: THREE.MeshPhysicalMaterial, color: DeviceColor) {
   mat.transparent = false;
   // Toggling transmission changes the shader defines.
   mat.needsUpdate = true;
+}
+
+const INTERIOR_NAME = "ClearInterior";
+
+/** What Clear's shell shows through, as the real one does: the GLB has only
+ *  the shell, port parts and speaker, so this stands in for the rest. A dark
+ *  board with a few chips, a frosted channel under each LED strip (the
+ *  lighter cross on the real device), a ring round the centre button and a
+ *  battery below. Shell-local units with the shell's centre at the origin;
+ *  the shell is a lens 0.472 thick at the centre, 0.365 at r=0.7 and 0.32 at
+ *  r=0.8 (half-heights), so each part keeps clear of the wall there. */
+function buildClearInterior(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = INTERIOR_NAME;
+
+  const board = new THREE.MeshStandardMaterial({
+    color: "#4a4d51",
+    roughness: 0.55,
+    metalness: 0.2,
+  });
+  const chip = new THREE.MeshStandardMaterial({ color: "#202123", roughness: 0.4, metalness: 0.1 });
+  // Unlit: the LEDs on the shell already glow over it, and a glow of its
+  // own made it read as a slab floating under the groove.
+  const guide = new THREE.MeshStandardMaterial({ color: "#ecebe6", roughness: 0.85 });
+  const ring = new THREE.MeshStandardMaterial({ color: "#1e1f21", roughness: 0.5 });
+  const cell = new THREE.MeshStandardMaterial({
+    color: "#a7a9ac",
+    roughness: 0.35,
+    metalness: 0.6,
+  });
+
+  const add = (
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    place: (m: THREE.Mesh) => void,
+  ) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    place(mesh);
+    // Never the target of a drag: the shell in front of it is.
+    mesh.raycast = () => {};
+    group.add(mesh);
+  };
+
+  add(new THREE.CylinderGeometry(0.78, 0.78, 0.024, 64), board, (m) => m.position.set(0, 0.16, 0));
+
+  // Chips sit between the arms, where the board shows through clearest.
+  const chips: [number, number, number, number][] = [
+    // angle, radius, width, depth
+    [Math.PI / 4, 0.46, 0.25, 0.18],
+    [(3 * Math.PI) / 4, 0.5, 0.15, 0.15],
+    [(5 * Math.PI) / 4, 0.44, 0.21, 0.14],
+    [(7 * Math.PI) / 4, 0.52, 0.12, 0.21],
+  ];
+  for (const [angle, r, w, d] of chips) {
+    add(new THREE.BoxGeometry(w, 0.02, d), chip, (m) => {
+      m.position.set(Math.cos(angle) * r, 0.182, Math.sin(angle) * r);
+      m.rotation.y = -angle;
+    });
+  }
+
+  // A stadium along +x, extruded upward: the groove's own capsule (see
+  // channelSDF: 0.286 to 0.783 along the arm, 0.053 either side), a hair
+  // narrower and shorter so it hides under the groove rather than showing
+  // past its rounded ends.
+  const halfW = 0.047;
+  const start = 0.292;
+  const length = 0.485;
+  const stadium = new THREE.Shape();
+  stadium.moveTo(halfW, -halfW);
+  stadium.lineTo(length - halfW, -halfW);
+  stadium.absarc(length - halfW, 0, halfW, -Math.PI / 2, Math.PI / 2, false);
+  stadium.lineTo(halfW, halfW);
+  stadium.absarc(halfW, 0, halfW, Math.PI / 2, (3 * Math.PI) / 2, false);
+  const channel = new THREE.ExtrudeGeometry(stadium, {
+    depth: 0.025,
+    bevelEnabled: false,
+    curveSegments: 12,
+  });
+  channel.rotateX(-Math.PI / 2);
+  // Close under the groove floor (about 0.30 at the outer end), so looking
+  // at an angle shifts it as little as possible against the LEDs above.
+  channel.translate(start, 0.265, 0);
+  for (let i = 0; i < 4; i++) add(channel, guide, (m) => (m.rotation.y = (i * Math.PI) / 2));
+
+  add(new THREE.TorusGeometry(0.135, 0.016, 12, 48), ring, (m) => {
+    m.position.y = 0.4;
+    m.rotation.x = Math.PI / 2;
+  });
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 24), ring, (m) => (m.position.y = 0.4));
+
+  add(new THREE.BoxGeometry(0.95, 0.07, 0.62), cell, (m) => (m.position.y = -0.06));
+
+  return group;
 }
 
 // Centre button edge sits at r=0.12 (dense vertex ring); padded for touch.
@@ -533,12 +628,15 @@ function patchLedMaterial(
   amp: THREE.Vector4,
   center: THREE.Vector3,
   power: { value: number },
+  play: { value: number },
 ) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uLevel = { value: level };
     shader.uniforms.uAmp = { value: amp };
     shader.uniforms.uCenter = { value: center };
     shader.uniforms.uOn = power;
+    shader.uniforms.uPlay = play;
+    shader.uniforms.uLedRest = { value: new THREE.Color(LED_REST) };
     shader.uniforms.uDiffuse = material.userData.ledDiffuse ??= { value: 1 };
     shader.uniforms.uBand = { value: new THREE.Vector2(LED_R_MIN, LED_R_MAX) };
     LED_PALETTE.forEach((hex, i) => {
@@ -652,6 +750,8 @@ function patchLedMaterial(
         uniform vec4 uAmp;
         uniform vec2 uBand;
         uniform float uOn;
+        uniform float uPlay;
+        uniform vec3 uLedRest;
         uniform float uDiffuse;
         uniform vec3 uLed0;
         uniform vec3 uLed1;
@@ -755,6 +855,9 @@ function patchLedMaterial(
             float d = length( vec2( g.along - c, g.dv ) );
             vec3 lc = ledPalette( i );
             lc = max( mix( vec3( dot( lc, vec3( 0.299, 0.587, 0.114 ) ) ), lc, 1.6 ), 0.0 );
+            // Warm white at rest, as on the real device; the palette only
+            // while a song plays.
+            lc = mix( uLedRest, lc, uPlay );
             float core = 1.0 - smoothstep( LED_RADIUS * 0.15, LED_RADIUS * 0.8, d );
             float halo = exp( -( d * d ) / ( LED_RADIUS * LED_RADIUS * 1.1 ) );
             float bleed = exp( -( d * d ) / ( LED_BLEED * LED_BLEED * 2.5 * uDiffuse * uDiffuse ) );
@@ -949,12 +1052,16 @@ function Device({
   const level = useRef(new THREE.Vector4(1, 1, 1, 1));
   const amp = useRef(new THREE.Vector4(0, 0, 0, 0));
   const power = useRef({ value: 1 });
+  // 0 shows the warm-white rest colour, 1 the stem palette; eased so the
+  // LEDs fade between them when playback starts or stops.
+  const play = useRef({ value: 0 });
   // The shell material can be rebuilt without deviceColor changing (a
   // remount, or a hot reload in dev). Applying the colourway only on colour
   // changes left a rebuilt shell in its default tan while the picker showed
   // another colour, so it is also applied as the material is built, and the
   // effect below re-runs on every rebuild.
   const build = useMemo(() => {
+    let shell = null as { mesh: THREE.Mesh; center: THREE.Vector3 } | null;
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -998,9 +1105,20 @@ function Device({
         mesh.geometry.computeBoundingBox();
         const center = new THREE.Vector3();
         mesh.geometry.boundingBox!.getCenter(center);
-        patchLedMaterial(mat, level.current, amp.current, center, power.current);
+        patchLedMaterial(mat, level.current, amp.current, center, power.current, play.current);
+        shell = { mesh, center };
       }
     });
+    // Added after the traversal, so it doesn't walk the parts it adds. A
+    // rebuild replaces the last build's interior rather than stacking another.
+    if (shell) {
+      const old = shell.mesh.getObjectByName(INTERIOR_NAME);
+      if (old) shell.mesh.remove(old);
+      const interior = buildClearInterior();
+      interior.position.copy(shell.center);
+      interior.visible = usePlayerStore.getState().deviceColor === "clear";
+      shell.mesh.add(interior);
+    }
     return {};
   }, [scene, maxAnisotropy]);
 
@@ -1011,13 +1129,20 @@ function Device({
     scene.traverse((obj) => {
       const mat = (obj as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined;
       if ((obj as THREE.Mesh).isMesh && mat?.name === "Stemplayer") applyColorway(mat, deviceColor);
+      // Only Clear is see-through; the opaque shells would hide it anyway,
+      // but it would still cost draw calls.
+      if (obj.name === INTERIOR_NAME) obj.visible = deviceColor === "clear";
     });
   }, [scene, build, deviceColor]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const l = level.current;
     const a = amp.current;
-    const { status, processingProgress } = usePlayerStore.getState();
+    const { status, processingProgress, isPlaying } = usePlayerStore.getState();
+
+    const target = isPlaying ? 1 : 0;
+    const p = play.current;
+    p.value = reduceMotion ? target : p.value + (target - p.value) * Math.min(1, delta * 4);
 
     // While the song separates, the device itself is the progress indicator:
     // each groove fills hub to rim in turn. With reduced motion they hold

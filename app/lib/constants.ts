@@ -8,15 +8,18 @@ export const STEMS = {
 // The device's LEDs, hub to rim. The baked map is a continuous
 // cyan→blue→white→lavender→magenta ramp and every groove shows the same one, so
 // colour says how loud a stem is, not which stem it is.
+/** The LEDs' colour while nothing plays: warm white, measured from the
+ *  official product photos (#f4f0d9 to #f9f8f3 at their brightest). */
+export const LED_REST = "#FFF1DC";
 export const LED_PALETTE = ["#4CC2DB", "#9EC2DE", "#D1E5F5", "#C79AD9", "#DA66D6"] as const;
 
 export type StemName = keyof typeof STEMS;
 
 // The three colourways the real product ships in.
 export const DEVICE_COLORS = {
-  tan: { label: "Tan", swatch: "#AA8D80" },
-  bao: { label: "Bao", swatch: "#E4E3DE" },
-  clear: { label: "Clear", swatch: "#D8E1EA" },
+  tan: { label: "Boulder", swatch: "#A38779" },
+  bao: { label: "Bao", swatch: "#D1D1D1" },
+  clear: { label: "Clear", swatch: "#C3C8C3" },
 } as const;
 
 export type DeviceColor = keyof typeof DEVICE_COLORS;
