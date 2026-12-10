@@ -461,27 +461,28 @@ export function Home() {
       </header>
 
       {/* Stacked on phones; on wide screens the device takes the left and the
-          controls sit beside it, the pair centred in the window with their
-          tops level (the device's box starts at the device itself). A song's
+          controls sit beside it, the pair centred in the window. A song's
           title comes first in the source, so on phones it sits above the
           device; on wide screens the grid puts it at the head of the right
-          column, with the device spanning both rows. The second row flexes,
-          so the tall device can't open a gap under the title. The grid is
-          only as tall as that and centred by its margins: stretched to the
-          window, the flexing row took the spare height and pinned the pair
-          to the top as soon as a title appeared. */}
+          column. The device spans all four rows; the title and controls sit
+          in the middle two, and the flexing rows above and below share the
+          spare height, so the column is centred on the device, which turns
+          about its own centre and so stays level with it however it's
+          tilted. When the column is the taller, those rows are empty and
+          both start at the top. The grid is only as tall as its content and
+          centred by its margins. */}
       <div
-        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-x-16 lg:gap-y-5 ${trackHeading ? "lg:grid-rows-[auto_1fr]" : ""}`}
+        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16`}
       >
         {trackHeading && (
-          <div className="relative z-10 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-1 lg:mt-0 lg:max-w-none">
+          <div className="relative z-10 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none">
             {trackHeading}
           </div>
         )}
         {/* The device's box starts at the device, so it needs its own air
             below the wordmark when stacked. */}
         <div
-          className={`flex w-full flex-col items-center lg:col-start-1 lg:row-start-1 lg:mt-0 ${trackHeading ? "mt-4 lg:row-span-2" : "mt-12"}`}
+          className={`flex w-full flex-col items-center lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:mt-0 ${trackHeading ? "mt-4" : "mt-12"}`}
         >
           <Device audioEngine={audioEngine} />
           {/* Under the device it recolours, out of the way while the steps show. */}
@@ -492,13 +493,16 @@ export function Home() {
           )}
         </div>
 
-        {/* Stacked above the 3D canvas, which overflows down into this space. */}
+        {/* Stacked above the 3D canvas, which overflows down into this space.
+            The bottom margin matches the colour picker under the device (mt-8
+            plus its 20px row), so it doesn't pull the column's centre below
+            the device's. */}
         {/* Left-aligned at every width, so the title, lists and form share
             one edge. */}
         <div
           id="controls"
           tabIndex={-1}
-          className={`relative z-10 mt-8 flex w-full max-w-sm flex-col gap-5 outline-none lg:col-start-2 lg:mt-0 lg:max-w-none ${trackHeading ? "lg:row-start-2" : "lg:row-start-1"}`}
+          className={`relative z-10 mt-8 flex w-full max-w-sm flex-col gap-5 outline-none lg:col-start-2 lg:mt-0 lg:max-w-none lg:row-start-3 ${busy ? "" : "lg:mb-13"}`}
         >
           {/* With a song, its title heads the column from the grid above. */}
           {hasTrack ? null : reopening ? (
