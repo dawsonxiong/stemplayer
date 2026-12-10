@@ -1,0 +1,19 @@
+app/components/transport/KeyboardShortcuts.tsx
+  s_6406a7ecc56f0a::t_fec07c37372062 3-6,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "992c73a001f16d023c29d47bea7005a090cc73ee",
+  "prompts": {},
+  "sessions": {
+    "s_6406a7ecc56f0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffd43f6f-59d7-4a39-8ded-ed6e09562fca",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
