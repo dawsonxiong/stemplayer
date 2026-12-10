@@ -13,6 +13,11 @@ import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const PORT = 5173;
+// `pnpm dev:staging` sends jobs to the staging Modal app, deployed with
+// `modal deploy --name stem-demucs-staging modal/app.py`, instead of production.
+// Wrangler lets process.env override a var because the config declares secrets.
+const STAGING = process.argv.includes("--staging");
+const STAGING_MODAL_ENDPOINT = "https://dawsonxiong--stem-demucs-staging-separate-api.modal.run";
 const TUNNEL_TIMEOUT_MS = 20_000;
 const OP_ACCOUNT = "my.1password.com";
 
@@ -75,6 +80,8 @@ function startTunnel() {
 
 const { child: tunnel, url } = await startTunnel();
 
+if (STAGING) console.warn(`\n  Modal: staging (${STAGING_MODAL_ENDPOINT})`);
+
 if (url) {
   console.warn(`\n  Webhook tunnel: ${url}\n`);
 } else {
@@ -86,7 +93,12 @@ if (url) {
 
 const app = spawn("vite", ["dev", "--port", String(PORT), "--strictPort"], {
   stdio: "inherit",
-  env: { ...process.env, ...secrets, ...(url ? { VITE_WEBHOOK_ORIGIN: url } : {}) },
+  env: {
+    ...process.env,
+    ...secrets,
+    ...(url ? { VITE_WEBHOOK_ORIGIN: url } : {}),
+    ...(STAGING ? { MODAL_ENDPOINT: STAGING_MODAL_ENDPOINT } : {}),
+  },
 });
 
 function shutdown(code = 0) {

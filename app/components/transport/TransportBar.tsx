@@ -5,6 +5,7 @@ import { PlayPauseButton } from "./PlayPauseButton";
 import { RecordButton } from "./RecordButton";
 import { Scrubber } from "./Scrubber";
 import { TimeDisplay } from "./TimeDisplay";
+import { BeatDisplay } from "./BeatDisplay";
 
 interface TransportBarProps {
   audioEngine: AudioEngine | null;
@@ -20,6 +21,7 @@ export function TransportBar({ audioEngine }: TransportBarProps) {
       <PlayPauseButton audioEngine={audioEngine} />
       <Scrubber audioEngine={audioEngine} />
       <TimeDisplay />
+      <BeatDisplay />
       <LoopButton audioEngine={audioEngine} />
       <RecordButton audioEngine={audioEngine} />
     </div>

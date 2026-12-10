@@ -26,6 +26,17 @@ export async function stubFinishedJob(page: BrowserContext): Promise<void> {
     }),
   );
 
+  // Its analysis (scripts/make-test-analysis.py), already made.
+  await page.route(`**/api/analyze/${TASK_ID}`, (route) =>
+    route.fulfill({ json: { analysis: "ready", url: `${STEM_HOST}/analysis.json` } }),
+  );
+  await page.route(`${STEM_HOST}/analysis.json`, (route) =>
+    route.fulfill({
+      body: readFileSync(dir + "analysis.json"),
+      headers: { "content-type": "application/json", "access-control-allow-origin": "*" },
+    }),
+  );
+
   // As R2 serves them: byte ranges, for seeking.
   await page.route(`${STEM_HOST}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);

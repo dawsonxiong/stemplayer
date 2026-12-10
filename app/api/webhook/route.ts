@@ -4,9 +4,11 @@ import { STEMS } from "~/lib/constants";
 import { secretMatches } from "~/lib/utils/secret";
 import { SHA256, linkCacheKey, stemCacheKey } from "~/lib/stem-cache";
 import type { Provider } from "~/lib/links";
+import type { AnalysisStatus } from "~/lib/analysis-schema";
 
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 const STEM_NAMES = new Set(Object.keys(STEMS));
+const ANALYSIS_STATUSES = new Set<unknown>(["pending", "ready", "error"]);
 
 export async function POST(request: Request) {
   if (!secretMatches(request.headers.get("x-webhook-secret"), env.WEBHOOK_SECRET)) {
@@ -26,9 +28,11 @@ export async function POST(request: Request) {
     matched_title,
     input_sha256,
     stem_gains,
+    analysis: analysisField,
   } = (await request.json()) as {
     task_id: string;
-    status: string;
+    /** Absent from a report about the analysis alone. */
+    status?: string;
     progress?: number;
     stems?: Record<string, string>;
     error?: string;
@@ -46,7 +50,21 @@ export async function POST(request: Request) {
     input_sha256?: string;
     /** What each stem was stored at, which the player undoes. */
     stem_gains?: Record<string, number>;
+    /** Whether stems/<task_id>/analysis.json is written yet. */
+    analysis?: AnalysisStatus;
   };
+  const analysis = ANALYSIS_STATUSES.has(analysisField) ? analysisField : undefined;
+
+  // The analysis finishing, after "ready" or (for an old song) long after.
+  if (status === undefined) {
+    if (!analysis) return Response.json({ error: "Nothing to update" }, { status: 400 });
+    const found = await updateJob<{ analysis?: AnalysisStatus }>(task_id, (job) =>
+      job.analysis === analysis ? null : { ...job, analysis },
+    );
+    return found
+      ? Response.json({ ok: true })
+      : Response.json({ error: "Task not found" }, { status: 404 });
+  }
 
   const matchedId =
     matched_youtube_id && YOUTUBE_ID.test(matched_youtube_id) ? matched_youtube_id : null;
@@ -65,6 +83,7 @@ export async function POST(request: Request) {
     status: string;
     title?: string;
     link?: { provider: Provider; id: string };
+    analysis?: AnalysisStatus;
   }>(task_id, (job) => {
     // Progress posts can land after the final one; never step back from done.
     ignored = job.status === "ready" || job.status === "error";
@@ -82,6 +101,8 @@ export async function POST(request: Request) {
         matchedVideo: { id: matchedId, title: (matched_title ?? "").slice(0, 200) },
       }),
       ...(stemGains && { stemGains }),
+      // Its own report can beat "ready" here: never step back from it.
+      ...(analysis && !(job.analysis === "ready" || job.analysis === "error") && { analysis }),
       ...(done && { completedAt: Date.now() }),
     };
   });

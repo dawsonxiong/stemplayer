@@ -23,6 +23,14 @@ Finished songs (cached, from history, or once live playback is off) play through
 
 Loading the page wakes the Modal API (`/api/wake` → its `/health`), a small container that sleeps after 20 idle minutes and takes 3–6 s to start. Picking a song (choosing, dropping or pasting it, before Split) also asks Modal to start a GPU container (`/api/warm` → `app/lib/warm.server.ts` → the Modal API's `/warm`), so it boots while the person presses Split and the song uploads or is looked up. Modal starts at most one a minute however often it's asked.
 
+Each song is also analysed: its beats and bars, key, loudness, and an overview for the scrubber (`modal/analysis.py`, schema `app/lib/analysis-schema.ts`).
+
+- In the GPU job, after the stems are encoded and beside their upload: beats from beat_this (MIT, checkpoint `final0` baked into the image and checked by sha256) on the GPU, smoothed between its 20 ms frames and cleaned up into bars of four; key by Krumhansl–Kessler profiles (adapted from stemkit, see `THIRD_PARTY_NOTICES.md`); loudness by pyloudnorm, with the gain to -14 LUFS capped at a -1 dBFS peak. Times are the separated audio's, which is the worklet player's clock.
+- It's written to `stems/<taskId>/analysis.json`. "ready" never waits for it: the report carries `analysis: "pending"` (or "ready" if it won the race), and an analysis-only webhook (`{ task_id, analysis }`, no `status`) follows.
+- The browser (`app/hooks/useSongAnalysis.ts` → `app/lib/analysis.ts`) asks `POST /api/analyze/<taskId>` once a song is playable. It answers where analysis.json is; for a song from before there was any, it also has Modal's `analyze_job` (CPU) make one from the stored MP3s, with the job record as the lock. Not for songs within 2 days of expiring. The browser polls the URL until it's there.
+- Uses so far: BPM and bar.beat beside the time, the overview in the scrubber, and "Loudness: Match" (on by default, `AudioEngine.setLoudnessGain`).
+- Don't use madmom's DBN or anything under `madmom/models/`: those weights are non-commercial.
+
 A song link skips the upload: `/api/link` parses it (`app/lib/links.ts`) and looks it up (`app/lib/links.server.ts`) → `/api/separate` → the Modal job has `fetch_link`, a small CPU function on Google Cloud, download the audio with yt-dlp, then carries on as above. Link audio that libsndfile can't read (YouTube's Opus and AAC) streams into separation through ffmpeg.
 
 - YouTube and SoundCloud are downloaded directly; oEmbed gives the title, and for SoundCloud the numeric track ID.
@@ -35,6 +43,7 @@ A song link skips the upload: `/api/link` parses it (`app/lib/links.ts`) and loo
 
 ```sh
 pnpm dev          # secrets from 1Password (.env.op), plus a webhook tunnel for Modal
+pnpm dev:staging  # the same, with jobs sent to the staging Modal app (below)
 pnpm dev:ui       # UI only: no secrets, so upload and separation won't work
 pnpm preview      # production build served by workerd
 pnpm typecheck
@@ -44,10 +53,12 @@ pnpm build
 pnpm run deploy
 pnpm wrangler tail
 modal deploy modal/app.py
+modal deploy --name stem-demucs-staging modal/app.py  # staging, for pnpm dev:staging; stop it after
 pnpm test         # Vitest: pure code, app/**/*.test.ts
 pnpm test:e2e     # Playwright smoke tests of the production build, API stubbed in the browser
 uv run --python 3.11 --with-requirements modal/tests/requirements.txt pytest -q modal/tests
 uv run --python 3.11 --with numpy --with lameenc==1.8.4 scripts/make-test-stems.py  # regenerate tests/fixtures/stems
+# then their analysis.json (needs beat_this's checkpoint; see the script)
 ```
 
 The e2e fixtures are synthetic stems encoded with lameenc as production encodes them. Don't swap in ffmpeg-made MP3s: their Xing frame would count as audio in `app/lib/audio/mp3-frames.ts`. `.github/workflows/test.yml` runs all of the above on every push and pull request.

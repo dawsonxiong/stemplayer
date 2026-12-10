@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { DeviceColor, EffectName, StemName } from "./constants";
 import type { Provider } from "./links";
+import type { Analysis } from "./analysis-schema";
 
 /** Where a song is in the pipeline. Kept after a failure to show which broke.
  *  An upload goes upload → start → separate → load. A link is looked up
@@ -53,6 +54,11 @@ interface PlayerState {
   reverb: { size: number; wet: number };
   filter: { cutoff: number; resonance: number };
 
+  /** The song's beats, key, loudness and overview, once they're known. */
+  analysis: Analysis | null;
+  /** Play every song at about the same loudness (its analysis's gain). */
+  matchLoudness: boolean;
+
   // Loop. Only a start means the out point is still to be set.
   loop: { start: number | null; end: number | null };
 
@@ -94,6 +100,8 @@ interface PlayerState {
   toggleEffectsMode: () => void;
   setEcho: (params: Partial<PlayerState["echo"]>) => void;
   setLoop: (params: Partial<PlayerState["loop"]>) => void;
+  setAnalysis: (analysis: Analysis | null) => void;
+  setMatchLoudness: (on: boolean) => void;
   setRecording: (recording: boolean) => void;
   setDeviceColor: (color: DeviceColor) => void;
   setMasterVolume: (value: number) => void;
@@ -126,6 +134,8 @@ const initialState = {
   echo: { delayTime: 0.3, feedback: 0.4, wet: 0.5 },
   reverb: { size: 1.8, wet: 0.4 },
   filter: { cutoff: 0.55, resonance: 4 },
+  analysis: null as Analysis | null,
+  matchLoudness: true,
   loop: { start: null, end: null },
   isRecording: false,
   deviceColor: "tan" as const,
@@ -161,6 +171,8 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   toggleEffectsMode: () => set((s) => ({ effectsMode: !s.effectsMode })),
   setEcho: (params) => set((s) => ({ echo: { ...s.echo, ...params } })),
   setLoop: (params) => set((s) => ({ loop: { ...s.loop, ...params } })),
+  setAnalysis: (analysis) => set({ analysis }),
+  setMatchLoudness: (matchLoudness) => set({ matchLoudness }),
   setRecording: (isRecording) => set({ isRecording }),
   setDeviceColor: (deviceColor) => set({ deviceColor }),
   setMasterVolume: (masterVolume) => set({ masterVolume }),
@@ -171,6 +183,7 @@ export const usePlayerStore = create<PlayerState>((set) => ({
       ...initialState,
       deviceColor: s.deviceColor,
       masterVolume: s.masterVolume,
+      matchLoudness: s.matchLoudness,
       isOn: s.isOn,
     })),
 }));

@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { usePlayerStore } from "~/lib/store";
-import { SliderRow } from "~/components/ui/ControlRow";
+import { ControlRow, SliderRow } from "~/components/ui/ControlRow";
+import { Segmented } from "~/components/ui/Segmented";
 
 interface MasterVolumeProps {
   audioEngine: AudioEngine | null;
@@ -28,5 +29,23 @@ export function MasterVolume({ audioEngine }: MasterVolumeProps) {
       format={(v) => `${Math.round(v * 100)}%`}
       onChange={handleChange}
     />
+  );
+}
+
+const LOUDNESS = ["Match", "As mixed"] as const;
+
+/** Every song at about the same loudness (-14 LUFS, from its analysis), or
+ *  as loud as it was mastered. */
+export function LoudnessControl() {
+  const matchLoudness = usePlayerStore((s) => s.matchLoudness);
+  return (
+    <ControlRow label="Loudness">
+      <Segmented
+        label="Loudness"
+        options={LOUDNESS}
+        value={matchLoudness ? "Match" : "As mixed"}
+        onChange={(v) => usePlayerStore.getState().setMatchLoudness(v === "Match")}
+      />
+    </ControlRow>
   );
 }

@@ -169,6 +169,6 @@ Split → all four stems playable in the browser. Medians unless noted; all from
 - **Wrangler:**
   - `kv` commands use local storage unless given `--remote`.
   - `wrangler delete <name>` takes the name as an argument, so run it outside the repo with `CLOUDFLARE_ACCOUNT_ID` set, or a slip deletes production.
-- **Staging Modal:** `modal deploy --name stem-demucs-staging modal/app.py`, then stop the app. Merging to `main` deploys production.
+- **Staging Modal:** `modal deploy --name stem-demucs-staging modal/app.py`, then `pnpm dev:staging` sends local jobs to it (it sets `MODAL_ENDPOINT`, which process.env can override because `wrangler.jsonc` declares secrets). It shares production's secrets and R2 bucket. Stop it afterwards with `modal app stop stem-demucs-staging`. Merging to `main` deploys production.
 - **Local Worker runs:** `pnpm build`, a dummy `.dev.vars` in `dist/server/`, then `vite preview`.
 - **Bench apps** (in stemsep): don't use `from __future__ import annotations` with `modal.parameter`. The shared `images` module has to be shipped with `add_local_python_source`.

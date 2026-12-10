@@ -5,7 +5,7 @@ import { preload } from "react-dom";
 import { Device } from "~/components/device/Device";
 import { ColorPicker } from "~/components/device/ColorPicker";
 import { DeviceIcon } from "~/components/device/DeviceIcon";
-import { MasterVolume } from "~/components/device/MasterVolume";
+import { LoudnessControl, MasterVolume } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
@@ -17,6 +17,7 @@ import { HistoryList } from "~/components/upload/HistoryList";
 import { useAudioEngine } from "~/hooks/useAudioEngine";
 import { LedDots } from "~/components/ui/LedDots";
 import { useKeyboardShortcuts } from "~/hooks/useKeyboardShortcuts";
+import { useSongAnalysis } from "~/hooks/useSongAnalysis";
 import { usePlayerStore, type Source, type Stage } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { trackDetails } from "~/lib/utils/format";
@@ -98,6 +99,7 @@ export function Home() {
   const run = useRef(0);
 
   useKeyboardShortcuts(audioEngine);
+  useSongAnalysis(audioEngine);
 
   /** Splits a song from a file or a link, then loads its stems. */
   const split = useCallback(
@@ -544,6 +546,7 @@ export function Home() {
           {status === "ready" && (
             <div className="panel-in flex w-full flex-col gap-3">
               <MasterVolume audioEngine={audioEngine} />
+              <LoudnessControl />
               <SpeedControl audioEngine={audioEngine} />
             </div>
           )}

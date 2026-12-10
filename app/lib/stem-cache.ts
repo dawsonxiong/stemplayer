@@ -12,7 +12,7 @@ export const SHA256 = /^[0-9a-f]{64}$/;
 const OUTPUT_VERSION = "htdemucs-mp3-192";
 
 // A hit this close to deletion would vanish almost at once, so split again.
-const CACHE_MAX_AGE_MS = (AUTO_DELETE_DAYS - 2) * 86_400_000;
+export const CACHE_MAX_AGE_MS = (AUTO_DELETE_DAYS - 2) * 86_400_000;
 
 export const stemCacheKey = (hash: string) => `hash:${OUTPUT_VERSION}:${hash}`;
 export const linkCacheKey = (provider: Provider, id: string) =>

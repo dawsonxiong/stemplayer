@@ -1,14 +1,38 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { usePlayerStore } from "~/lib/store";
 import { useAnimationFrame } from "~/hooks/useAnimationFrame";
 import { formatTime } from "~/lib/utils/format";
+import { overviewLevels } from "~/lib/analysis";
+import { OVERVIEW_CURVE, type Analysis } from "~/lib/analysis-schema";
 
 interface ScrubberProps {
   audioEngine: AudioEngine | null;
 }
 
 const KEY_STEP_SECONDS = 5;
+
+/** The song's level along its length, as an SVG path mirrored about the
+ *  middle of a 0–1000 × 0–100 box. The stems' levels are added as the mix
+ *  would add them (their energies), then drawn on the analysis's curve. */
+function overviewPath(overview: Analysis["overview"]): string | null {
+  const stems = Object.values(overview).map(overviewLevels);
+  const n = stems[0]?.length ?? 0;
+  if (n === 0) return null;
+  const energy = Array.from({ length: n }, (_, i) =>
+    stems.reduce((sum, s) => sum + (s[i] ?? 0) ** (2 / OVERVIEW_CURVE), 0),
+  );
+  // Scaled to the loud end of the song, not its one loudest moment.
+  const loud = [...energy].sort((a, b) => a - b)[Math.floor(n * 0.98)] || 1;
+  const level = energy.map((e) =>
+    // A hairline even in silence, so the track reads as one.
+    Math.max(0.04, Math.min(1, e / loud) ** (OVERVIEW_CURVE / 2)),
+  );
+  const x = (i: number) => ((i + 0.5) / n) * 1000;
+  const top = level.map((l, i) => `${x(i).toFixed(1)},${(50 - l * 48).toFixed(1)}`);
+  const bottom = level.map((l, i) => `${x(i).toFixed(1)},${(50 + l * 48).toFixed(1)}`).reverse();
+  return `M0,50L${top.join("L")}L1000,50L${bottom.join("L")}Z`;
+}
 
 export function Scrubber({ audioEngine }: ScrubberProps) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
@@ -23,6 +47,8 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
   const liveLoaded = usePlayerStore((s) => s.liveLoaded);
   const buffering = usePlayerStore((s) => s.buffering);
   const setLiveLoaded = usePlayerStore((s) => s.setLiveLoaded);
+  const overview = usePlayerStore((s) => s.analysis?.overview);
+  const path = useMemo(() => (overview ? overviewPath(overview) : null), [overview]);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const [isSeeking, setIsSeeking] = useState(false);
@@ -133,40 +159,73 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
       onPointerCancel={handlePointerUp}
       onKeyDown={handleKeyDown}
     >
-      <div className="relative h-1.5 w-full rounded-full bg-well">
-        {/* What's arrived so far, while the song is still being separated */}
-        {live && (
-          <div
-            className="absolute top-0 left-0 h-full rounded-full bg-line-strong"
-            style={{ width: `${Math.min(100, pct(liveLoaded))}%` }}
-          />
-        )}
+      {path ? (
+        <div className="relative h-full w-full">
+          <svg
+            viewBox="0 0 1000 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full text-line-strong"
+          >
+            <path d={path} fill="currentColor" />
+          </svg>
+          {loop.start !== null && (
+            <div
+              className="absolute inset-y-0 rounded-key bg-cyan-ink/30"
+              style={{
+                left: `${pct(loop.start)}%`,
+                width: loop.end !== null ? `${pct(loop.end - loop.start)}%` : "2px",
+              }}
+            />
+          )}
+          {/* What's been played, the same shape in ink */}
+          <svg
+            viewBox="0 0 1000 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            className={`absolute inset-0 h-full w-full text-ink ${buffering ? "animate-pulse" : ""}`}
+            style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}
+          >
+            <path d={path} fill="currentColor" />
+          </svg>
+          <div className="absolute inset-y-0 w-px bg-ink" style={{ left: `${progress}%` }} />
+        </div>
+      ) : (
+        <div className="relative h-1.5 w-full rounded-full bg-well">
+          {/* What's arrived so far, while the song is still being separated */}
+          {live && (
+            <div
+              className="absolute top-0 left-0 h-full rounded-full bg-line-strong"
+              style={{ width: `${Math.min(100, pct(liveLoaded))}%` }}
+            />
+          )}
 
-        {/* Loop region, or just its in point while the out point is pending */}
-        {loop.start !== null && (
+          {/* Loop region, or just its in point while the out point is pending */}
+          {loop.start !== null && (
+            <div
+              className="absolute -top-1 -bottom-1 rounded-key bg-cyan-ink/30"
+              style={{
+                left: `${pct(loop.start)}%`,
+                width: loop.end !== null ? `${pct(loop.end - loop.start)}%` : "2px",
+              }}
+            />
+          )}
+
+          {/* Pulses while it waits for more of the song */}
           <div
-            className="absolute -top-1 -bottom-1 rounded-key bg-cyan-ink/30"
+            className={`absolute top-0 left-0 h-full rounded-full bg-ink ${buffering ? "animate-pulse" : ""}`}
+            style={{ width: `${progress}%` }}
+          />
+
+          <div
+            className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
             style={{
-              left: `${pct(loop.start)}%`,
-              width: loop.end !== null ? `${pct(loop.end - loop.start)}%` : "2px",
+              left: `calc(${progress}% - 6px)`,
+              opacity: isSeeking ? 1 : undefined,
             }}
           />
-        )}
-
-        {/* Pulses while it waits for more of the song */}
-        <div
-          className={`absolute top-0 left-0 h-full rounded-full bg-ink ${buffering ? "animate-pulse" : ""}`}
-          style={{ width: `${progress}%` }}
-        />
-
-        <div
-          className="absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-          style={{
-            left: `calc(${progress}% - 6px)`,
-            opacity: isSeeking ? 1 : undefined,
-          }}
-        />
-      </div>
+        </div>
+      )}
     </div>
   );
 }

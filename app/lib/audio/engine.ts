@@ -83,6 +83,9 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private stems: Map<StemName, StemNode> = new Map();
   private masterGain: GainNode | null = null;
+  /** The song's loudness match (its analysis's gainDb), after the volume. */
+  private loudnessGain: GainNode | null = null;
+  private loudnessDb = 0;
   /** After the master volume, before the speakers and the recorder. */
   private limiter: DynamicsCompressorNode | null = null;
   /** Where the stems meet, ahead of the effects. */
@@ -138,7 +141,10 @@ export class AudioEngine {
       this.limiter.ratio.value = 20;
       this.limiter.attack.value = 0.002;
       this.limiter.release.value = 0.1;
-      this.masterGain.connect(this.limiter);
+      this.loudnessGain = this.ctx.createGain();
+      this.loudnessGain.gain.value = 10 ** (this.loudnessDb / 20);
+      this.masterGain.connect(this.loudnessGain);
+      this.loudnessGain.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
     }
     return this.ctx;
@@ -740,6 +746,19 @@ export class AudioEngine {
     this._masterVolume = value;
     if (!this.masterGain || !this.ctx) return;
     this.masterGain.gain.linearRampToValueAtTime(value, this.ctx.currentTime + 0.02);
+  }
+
+  /** Turns the whole song up or down by `db`: its analysis's gain to bring
+   *  it to -14 LUFS, or 0 to play it as it is. Glides over 0.3 s, since it
+   *  can arrive mid-song. */
+  setLoudnessGain(db: number): void {
+    this.loudnessDb = db;
+    if (!this.loudnessGain || !this.ctx) return;
+    const gain = this.loudnessGain.gain;
+    const now = this.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(10 ** (db / 20), now + 0.3);
   }
 
   getAnalyserData(stemName: StemName): Uint8Array {
