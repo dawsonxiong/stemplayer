@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "duration": 10.006,
+  "beats": [
+    [0.0, true],
+    [0.4926, false],
+    [0.9907, false],
+    [1.4886, false],
+    [1.9867, true],
+    [2.4844, false],
+    [2.9822, false],
+    [3.4822, false],
+    [3.9822, true],
+    [4.4822, false],
+    [4.98, false],
+    [5.48, false],
+    [5.98, true],
+    [6.48, false],
+    [6.98, false],
+    [7.48, false],
+    [7.9822, true],
+    [8.4833, false],
+    [8.985, false],
+    [9.4876, false],
+    [9.992, true]
+  ],
+  "bars": [0.0, 1.9867, 3.9822, 5.98, 7.9822, 9.992],
+  "bpm": 120.1,
+  "beatsPerBar": 4,
+  "downbeatConfidence": -0.014,
+  "key": { "tonic": 9, "mode": "major", "name": "A major", "camelot": "11B", "confidence": 0.1712 },
+  "loudness": { "lufs": -6.58, "peakDb": 4.59, "gainDb": -7.42 },
+  "overview": {
+    "vocals": "oaKjoKOgo6KhoaOgo6GhoqGjoqGjoaOioqCjoaKioaKio6GioqGjoqKhoqKho6ChoqOgo6GjoqGioaGjoKOhoaKioKOgo6GhoqKgpKCjoqGioaGjoKOhoaKjoKOgo6KioqGioqGjoKKio6GioaGjoqKgo6GioqGioqOioaKho6KhoaOgo6GhoqGio6CjoKOioaGjoKOgoqKhoaOgpKCioqGioqGjoKOioaGjoKOhoaKio6GioqGjoqKgo6GioqGioqOgo6Gio6KioaKioaOhoqKjoKOgo6KhoqGho6CjoaGioqGjoKOhoaKioKSgo6KhoqGioqGjoaGio6CjoKKjoqKgo6GioqGioqOhoqGho6KhoKOgo6GhoqGjoqGioaOioaGjoKOgoqKhoqOgo6CioqGio6GjoKOioaGjoKSgoqKho6KioqGjoqGgo6CjoaGioqOgo6Gio6KioKOhoqKhoqKjoKOgo6KhoqGioqGjoaGjoqCjoKOhoaKioaOgo6GioqGhoqGjoaKioqCkoKOioqKgoqGioqGioqOgo6Cio6KhoKOgo6GhoqKjoaKhoaOioaGjoKOgoqKho6KhoqCjoqGio6GjoKKioaKjoKOgoqKho6KioqGjoqGho6CkoKGioqOho6Gio6KhoKOgo6GhoqKjoKOgo6KioqCjoaKioaKioqCjoKOhoqKhoqKho6Gio6Gho6GjoaGjoqGjoKOhoqKhoqGioqGioqOgpKCjoqKioKOgo6GhoqKjoKOgoqOioaGjoKOgoaKio6GioaGjoqGio6CjoKKioaOioaOgoqKho6KhoqGjoqGio6CjoKKioaOhoqGio6KhoaOgpKGhoqKjoKOgo6KioqCjoKOhoaKjoqCjoKOioqKgo6GioqGio6Gho6GjoaKioaKioaOhoqKhoqKioqGio6Kho6CjoqKioKOho6GhoqKjoKSgo6KioaGjoKOgoaKio6CjoaKjoqGho6CjoKKioaOhoqGho6KhoqKhoqGjoqGioqGjoKKioaOhoqGho6KhoqOgo6CioqKjoKOgoqOioaGkoKShoYA=",
+    "drums": "/388HAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO6pQJhIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEaoTyUSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABYpE0kEQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAj/x3OBoBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGaeSyMQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABsnEkjEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcZpIIhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALrpbjQYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB6lEYhDwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf5FEIA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIOOQyAOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADP2mcxFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiYlBHg4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIuIQB4NAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACOhD4dDQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA4MpgLRQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJKAPR0MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACVfTscDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlnw7HAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "bass": "5v7a9PTa/uXm/tr19Nv+5ef92vbz2/7k6P3a9vLc/+Pp/dn38dz/4un82fjx3f/i6vzZ+PDd/+Hr+9n5797/4Oz72fnu3v/g7frZ+u7f/9/t+tn67eD/3+752fvs4P/e7/nZ++vh/93w+Nn86uL/3fD42fzq4v/c8ffZ/enj/9zy99r96OT+2/P22v3n5P7b8/Xa/ubl/tv09Nr+5ub+2vX02/7l5/3a9fPb/uTo/dr28tz/4+j92ffy3P/j6fzZ9/Hc/+Lq/Nn48N3/4ev82fnv3v/h6/vZ+e/e/+Ds+9n67t//3+362frt3//f7vrZ++zg/97v+dn76+H/3u/52fzr4f/d8PjZ/Ori/93x99n86eP/3PL32f3o4//c8vba/ejk/tvz9dr95+X+2/T12v7m5v7a9PTb/uXm/tr189v+5ef92vbz2/7k6P3a9vLc/+Pp/dn38dz/4ur82fjw3f/i6vzZ+PDd/+Hr+9n5797/4Oz72fnu3v/g7frZ+u3f/9/t+tn67eD/3u752fvs4P/e7/nZ++vh/93w+Nn86uL/3fD42fzp4v/c8ffZ/enj/9zy99r96OT+2/P22v3n5f7b9PXa/ubl/tv09Nr+5ub+2vX02/7l5/3a9vPb/uTo/dr28tz/4+j92ffy3P/j6fzZ9/Hd/+Lq/Nn48N3/4ev82fnv3v/h7PvZ+e/e/+Ds+9n67t//3+362frt3//f7vrZ++zg/97v+dn76+H/3vD42fzr4f/d8PjZ/Ori/9zx99n86eP/3PL32f3o4//b8vba/efk/tvz9dr95+X+2/T12v7m5v7a9fTb/uXm/tr189v+5Of92vbz2/7k6P3a9/Lc/+Pp/dn38dz/4ur82fjw3f/i6vzZ+PDd/+Hr+9n5797/4Oz72fnu3//g7frZ+u3f/9/u+tn77eD/3u752fvs4P/e7/nZ++vh/93w+Nn86uL/3fH42fzp4v/c8ffZ/enj/9zy9tr96OT+2/P22v3n5f7b9PXa/ubl/tv09Nr+5eb+2vX02/7l5/3a9vPb/uTo/dr28tz/4+j92ffx3Mk=",
+    "other": "hKOUeJ2XgZqRj5aCnJhvoqJin6FunJiEm4eXmXeboneRpIWEoY6Fm5aHk5KVkYKfnWajn2OhnnSeko2XgpigcpqjdJKjfY6ekoWVl46NkJqVeaKXbKSdaqGbfZmQjp55mqBrnKNrmKKFipqSjI+VlY2Lnox/o5Zuo55vnJmAnoeUnXKeoGSfpHKUn4SRlZCUi5WYgpChi32kmG6gmniek4mag5mbb6CjZJ2jb5mcg5ePlpSAmJ6AjKOMe6OSep+Yf5mSj5aBnKBmoaFhoKBynJaMlIiWnHyWoX6MpIOGoZV7m5mGlI+Umnagm2ajoGWhnnuXk4ucgZiedZiic5OjiYKelYOVlY6ViJqSeqKbaKOgapyce52MkZx5nJ9rnKR5jqKIiZqRjJOUk4uMnpJ3o51loZ1uoJaEnIaXm3Odo2uZo3STn4WQlpWOiZaZiYihlHKjl2+im3edk4uYg5ihap6iZJ2jc5ebjY6PlpaFk52IhqOLfaOYcp+afpiRj554nZ5moaJknqB8k5eLl4mVmoCUoHyNpI95oZh4mpeGm4iWl3ignmWiomibnnmbkY+ZgZmcdJijgYejjX+elIKalI2SipqXdKKgYaGgaKCZgZqLlZl5mqF0lKN8jKKIiJuWhZGWk5GFnplso5tmo55xnZaImIaVoHKbomyYpHeSn4+GlZaPjpGYkIGhkXWknGmhnXeak4qffJqeap+jaJuif42cjJCQlJSKkZ2Gh6OUcaOcbp2afZ6Lkpp4nZ9moKRsl6F6lpaOk4qYl36UoImBpJN0oZh4npWGl4qWm3SfomGfomednX+XkZSVgZiefo+ihISjjX6gmH2XloyWhZqdaqKfYaKhbpyZhpaLk518mJ92k6R9i6KTfJuYhpSRk5d+n5duo6BkoZ90mpaGnYOXnHKcom+WpIWGn4+Hl5WNko6YjYOhmWqjn2afnHefjo+afZufbJ2kc5Kjfo+bj4ySlpGIkZyQe6OYa6KbbqGYgZqMk5x3nKNonKNrmaCBkZeUjomXmYiLoI18pJN0o5t0m5eGmYeWn22foGGgo2+ZnVw="
+  }
+}

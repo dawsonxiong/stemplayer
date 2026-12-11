@@ -10,6 +10,9 @@ from contextlib import contextmanager
 
 app = modal.App("stem-demucs")
 
+# analysis.py's, which can't be imported here: the image isn't built yet.
+BEAT_THIS_SHA256 = "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331"
+
 demucs_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg")
@@ -31,12 +34,25 @@ demucs_image = (
         # runtime, comes as a wheel with the binary on PATH.
         "yt-dlp[default]==2026.8.19",
         "deno==2.9.7",
+        # The song's beats, key and loudness (analysis.py). beat_this's code
+        # and weights are MIT; madmom's DBN isn't used, so neither are its
+        # non-commercial weights.
+        "beat-this==1.1.0",
+        "pyloudnorm==0.2.0",
+        "scipy==1.16.3",
+        "soxr==1.2.0",
     )
     # Pre-download model weights into the image
     .run_commands(
-        "python -c \"from demucs.pretrained import get_model; get_model('htdemucs')\""
+        "python -c \"from demucs.pretrained import get_model; get_model('htdemucs')\"",
+        # beat_this's checkpoint, checked against the hash in analysis.py,
+        # since torch.load of a swapped file could run code.
+        "mkdir -p /models && python -c \"import urllib.request as u; u.urlretrieve("
+        "'https://cloud.cp.jku.at/public.php/dav/files/7ik4RrBKTS273gp/final0.ckpt', "
+        "'/models/beat_this-final0.ckpt')\"",
+        f"echo '{BEAT_THIS_SHA256}  /models/beat_this-final0.ckpt' | sha256sum -c -",
     )
-    .add_local_python_source("stemsep")
+    .add_local_python_source("stemsep", "analysis")
 )
 
 # For fetch_link: just what downloading needs, so it starts quickly.
@@ -939,6 +955,8 @@ class Separator:
 
         # No GPU while the snapshot is taken, so the model loads on the CPU.
         self.separator = Stemsep("htdemucs", Config(**SEPARATOR_CONFIG), device="cpu")
+        # Imported into the snapshot, so a cold start doesn't pay for it.
+        import beat_this.inference  # noqa: F401
 
     @modal.enter(snap=False)
     def move_to_gpu(self):
@@ -952,6 +970,27 @@ class Separator:
         # that song's wait.
         self.warmup = threading.Thread(target=self._warm_up, daemon=True)
         self.warmup.start()
+        # The beat tracker loads beside it, on its own thread, so the first
+        # song's separation never waits for it; only its analysis might.
+        self.beats = None
+        self.beats_loaded = threading.Thread(target=self._load_beats, daemon=True)
+        self.beats_loaded.start()
+
+    def _load_beats(self):
+        import numpy as np
+
+        from analysis import beat_tracker
+
+        try:
+            beats = beat_tracker("cuda")
+            beats(np.zeros((44100 * 10, 2), np.float32), 44100)  # its CUDA kernels
+            self.beats = beats
+        except Exception as e:
+            print(json.dumps({"beat_tracker_error": repr(e)[:500]}))
+
+    def beat_tracker(self):
+        self.beats_loaded.join()
+        return self.beats
 
     def _warm_up(self):
         import torch
@@ -986,7 +1025,13 @@ class Separator:
         they encode (see _Live).
         """
         return _separate(
-            self.separator, task_id, webhook_url, warmup=self.warmup, live=live, **song
+            self.separator,
+            task_id,
+            webhook_url,
+            warmup=self.warmup,
+            live=live,
+            beat_tracker=self.beat_tracker,
+            **song,
         )
 
 
@@ -1000,6 +1045,7 @@ def _separate(
     soundcloud_id: str | None = None,
     match: dict | None = None,
     live: bool = False,
+    beat_tracker=None,
 ):
     import boto3
     from stemsep.audio import NotStreamable, StreamingMP3
@@ -1022,6 +1068,10 @@ def _separate(
     # on. They're drained before the final report, so a late "processing"
     # can't land after "ready" or "error".
     reporter = ThreadPoolExecutor(1)
+    # The analysis runs after encoding, beside the upload, and "ready" never
+    # waits for it (see _analyze_and_store).
+    analyzer = ThreadPoolExecutor(1)
+    analyzed = None
 
     def progress(pct: int):
         reporter.submit(
@@ -1154,6 +1204,16 @@ def _separate(
             finally:
                 encoder.close()
 
+            analyzed = analyzer.submit(
+                _analyze_and_store,
+                s3,
+                bucket,
+                task_id,
+                {name: stems[name].numpy() for name in STEMS},
+                separator.samplerate,
+                beat_tracker,
+            )
+
             stem_keys = {name: f"stems/{task_id}/{name}.mp3" for name in STEMS}
 
             def upload(name: str) -> None:
@@ -1178,6 +1238,8 @@ def _separate(
                         "input_sha256": input_sha256,
                         # What each stem was stored at, for the player to undo.
                         "stem_gains": encoder.gains,
+                        # Usually still running: a report of its own follows.
+                        "analysis": _analysis_status(analyzed),
                         **({"title": title} if title else {}),
                         # The video a Spotify or Apple Music song was found as,
                         # shown so a wrong match is obvious, and cached so
@@ -1198,6 +1260,14 @@ def _separate(
             # waited on for long, so a slow relay can't hold the GPU.
             streamer.close(wait=0.5)
             timings.update(streamer.timings())
+        if analyzed is not None:
+            sent = _analysis_status(analyzed)
+            try:
+                timings["analysis"] = analyzed.result(timeout=ANALYSIS_TIMEOUT)
+            except Exception as e:
+                timings["analysis_error"] = repr(e)[:300]
+            if sent == "pending":
+                _report(webhook_url, {"task_id": task_id, "analysis": _analysis_status(analyzed)})
         print(json.dumps({"task_id": task_id, "timings": timings}))
         return {"task_id": task_id, "status": "complete", "timings": timings}
 
@@ -1224,8 +1294,92 @@ def _separate(
         # Modal's cancellation of an input isn't an Exception, so it skips the
         # handler above; don't leave its reports to mix with the next song's.
         reporter.shutdown(wait=False, cancel_futures=True)
+        analyzer.shutdown(wait=False, cancel_futures=True)
         if streamer:
             streamer.close(wait=0)
+
+
+# Longer than any song's analysis takes (~1–5 s), short enough that a stuck
+# one can't hold a GPU container for long.
+ANALYSIS_TIMEOUT = 60
+
+
+def _analysis_status(future) -> str:
+    if future is None or not future.done():
+        return "pending"
+    return "error" if future.exception() else "ready"
+
+
+def _analyze_and_store(s3, bucket, task_id, stems, samplerate, beat_tracker=None) -> float:
+    """analysis.py on the stems as separated, written to
+    stems/<task_id>/analysis.json beside them. Returns the seconds it took."""
+    from analysis import analyze
+
+    start = time.perf_counter()
+    beats = beat_tracker() if beat_tracker else None
+    result = analyze(stems, samplerate, beats=beats)
+    s3.put_object(
+        Bucket=bucket,
+        Key=f"stems/{task_id}/analysis.json",
+        Body=json.dumps(result, separators=(",", ":")).encode(),
+        ContentType="application/json",
+    )
+    return round(time.perf_counter() - start, 3)
+
+
+# The 1105 samples of LAME's encoder delay and mpg123's decoder delay that
+# start every decoded stem (modal/tests/test_encoder_delay.py).
+ENCODER_DELAY = 1105
+
+
+@app.function(
+    image=demucs_image,
+    cpu=4.0,
+    memory=4096,
+    timeout=300,
+    secrets=[modal.Secret.from_name("r2-creds"), webhook_secret],
+)
+def analyze_job(task_id: str, webhook_url: str, stems: dict, gains: dict) -> dict:
+    """The analysis for a song separated before there was one: its stored
+    MP3s, decoded and turned back up, on the CPU. Reports `analysis` to the
+    webhook as a finished job does."""
+    import io
+
+    import boto3
+    import numpy as np
+    import soundfile
+
+    from analysis import beat_tracker
+
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=os.environ["R2_ENDPOINT"],
+        aws_access_key_id=os.environ["R2_ACCESS_KEY"],
+        aws_secret_access_key=os.environ["R2_SECRET_KEY"],
+        region_name="auto",
+    )
+    bucket = os.environ["R2_BUCKET"]
+    status = "error"
+    try:
+
+        def load(name: str):
+            body = s3.get_object(Bucket=bucket, Key=stems[name])["Body"].read()
+            audio, rate = soundfile.read(io.BytesIO(body), dtype="float32", always_2d=True)
+            gain = gains.get(name) or 1.0
+            return audio[ENCODER_DELAY:].T / gain, rate
+
+        with ThreadPoolExecutor(len(STEMS)) as pool:
+            decoded = dict(zip(STEMS, pool.map(load, STEMS)))
+        rate = decoded[STEMS[0]][1]
+        seconds = _analyze_and_store(
+            s3, bucket, task_id, {n: a for n, (a, _) in decoded.items()}, rate,
+            lambda: beat_tracker("cpu"),
+        )  # fmt: skip
+        status = "ready"
+        print(json.dumps({"task_id": task_id, "backfill_analysis": seconds}))
+        return {"task_id": task_id, "analysis": status, "seconds": seconds}
+    finally:
+        _report(webhook_url, {"task_id": task_id, "analysis": status})
 
 
 def _valid_input(given: dict) -> bool:
@@ -1354,5 +1508,29 @@ def separate_api():
         live = {"live": True} if item.get("live") is True else {}
         Separator().separate.spawn(task_id, webhook_url, **live, **given)
         return {"task_id": item["task_id"], "status": "queued"}
+
+    @web.post("/analyze", status_code=202)
+    def enqueue_analysis(item: dict, authorization: str = Header("")):
+        """A finished song's analysis, for one from before there was any:
+        {task_id, webhook_url, gains: {stem: gain}}. Only that task's own
+        stems are read."""
+        import re
+
+        authorized(authorization)
+        task_id, webhook_url = item.get("task_id"), item.get("webhook_url")
+        uuid = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+        if not isinstance(task_id, str) or not re.fullmatch(uuid, task_id):
+            raise HTTPException(status_code=400, detail="Invalid task_id")
+        if not isinstance(webhook_url, str):
+            raise HTTPException(status_code=400, detail="Missing webhook_url")
+        given = item.get("gains") if isinstance(item.get("gains"), dict) else {}
+        gains = {
+            name: float(given[name])
+            for name in STEMS
+            if isinstance(given.get(name), (int, float)) and 0 < given[name] <= 1
+        }
+        stems = {name: f"stems/{task_id}/{name}.mp3" for name in STEMS}
+        analyze_job.spawn(task_id, webhook_url, stems, gains)
+        return {"task_id": task_id, "status": "queued"}
 
     return web

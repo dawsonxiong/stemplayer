@@ -7,6 +7,7 @@
     "cf-typegen": "wrangler types",
     "deploy": "pnpm build && wrangler deploy",
     "dev": "node scripts/dev.mjs",
+    "dev:staging": "node scripts/dev.mjs --staging",
     "dev:ui": "vite dev",
     "postinstall": "pnpm cf-typegen",
     "preview": "pnpm build && vite preview",

@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import { generatePresignedUrl } from "./utils/presigned";
 import { titleFromFilename } from "./utils/title";
+import type { AnalysisStatus } from "./analysis-schema";
 
 export type FinishedJob = {
   status: string;
@@ -16,7 +17,17 @@ export type FinishedJob = {
   stems?: Record<string, string>;
   /** What each stem was stored at. Older jobs stored them as they were. */
   stemGains?: Record<string, number>;
+  /** Whether analysis.json is written. Absent for songs from before. */
+  analysis?: AnalysisStatus;
 };
+
+export const analysisKey = (taskId: string) => `stems/${taskId}/analysis.json`;
+
+/** Where the browser reads a song's analysis.json. One still being made
+ *  404s until Modal writes it. */
+export function analysisUrl(taskId: string): Promise<string> {
+  return generatePresignedUrl({ env, key: analysisKey(taskId), expiresIn: 7200 });
+}
 
 export async function stemsToLoad(job: FinishedJob & { stems: Record<string, string> }) {
   const entries = await Promise.all(
