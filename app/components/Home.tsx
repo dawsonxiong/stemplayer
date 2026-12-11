@@ -272,7 +272,7 @@ export function Home() {
         // someone else's upload. A link's title is the same for everyone.
         if (source !== "file") store.setTrackTitle(title);
         store.setMatchedVideo(video);
-        await audioEngine?.loadStems(stems, gains);
+        await audioEngine?.load(stems, gains);
         // Known once the stems load; otherwise it only updates during playback.
         store.setDuration(audioEngine?.duration ?? 0);
         // A cached song keeps its original date, which is also when it expires.
@@ -327,7 +327,7 @@ export function Home() {
 
       try {
         const { stems, gains, title, createdAt, matchedVideo: video } = await fetchStemUrls(taskId);
-        await audioEngine.loadStems(stems, gains);
+        await audioEngine.load(stems, gains);
         store.setDuration(audioEngine.duration);
         store.setTrackTitle(knownTitle ?? title);
         store.setMatchedVideo(video);

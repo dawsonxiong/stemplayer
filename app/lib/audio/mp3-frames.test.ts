@@ -18,6 +18,7 @@ describe("readFrameHeader", () => {
   it("reads a 192 kbps 44.1 kHz frame", () => {
     expect(readFrameHeader(new Uint8Array(header()), 0)).toEqual({
       length: 626,
+      kbps: 192,
       samples: 1152,
       sampleRate: 44100,
     });

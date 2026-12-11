@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import type { BrowserContext } from "@playwright/test";
 
 export const TASK_ID = "smoke-test-task";
 const STEM_HOST = "https://stems.fixtures.test";
@@ -8,8 +8,9 @@ const STEMS = ["vocals", "drums", "bass", "other"] as const;
 const dir = fileURLToPath(new URL("../fixtures/stems/", import.meta.url));
 
 /** Serves a finished job from tests/fixtures/stems (made by
- *  scripts/make-test-stems.py) instead of R2 and the API. */
-export async function stubFinishedJob(page: Page): Promise<void> {
+ *  scripts/make-test-stems.py) instead of R2 and the API. On the context,
+ *  so the decoder worker's fetches are served too. */
+export async function stubFinishedJob(page: BrowserContext): Promise<void> {
   await page.route(/\/api\/(wake|warm)/, (route) => route.fulfill({ status: 204 }));
 
   await page.route(`**/api/stems/${TASK_ID}`, (route) =>
@@ -26,7 +27,7 @@ export async function stubFinishedJob(page: Page): Promise<void> {
   );
 
   // As R2 serves them: byte ranges, which <audio> needs to seek (without
-  // them Chrome starts the file again from 0).
+  // them Chrome starts the file again from 0) and the player uses too.
   await page.route(`${STEM_HOST}/*.mp3`, async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
     const body = readFileSync(dir + name);
