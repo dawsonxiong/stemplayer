@@ -221,15 +221,17 @@ interface Props {
 }
 
 // The side rocker's pad, measured off the mesh's raised surface: a capsule
-// from -5° to 32° around the rim (signed atan2 angles, since it straddles 0°)
-// and ±0.075 either side of the equator. The hit area is that capsule plus a hair of slack, so a
-// press just outside the moulded outline doesn't count. The strap mount,
-// raised again from 39°, is not a control; power lives on the centre button.
-const ROCKER_DEG: [number, number] = [-5, 32];
+// from 37° to 74° around the rim (atan2(x, z) angles) and ±0.075 either side
+// of the equator. The hit area is that capsule plus a hair of slack, so a
+// press just outside the moulded outline doesn't count. The side follows
+// STEM's own model (scripts/model/side-layout.py): the next/prev pad before
+// it, from -6° to 32°, and the power pad after it, about 90°, are moulded but
+// not controls here; power lives on the centre button.
+const ROCKER_DEG: [number, number] = [37, 74];
 const ROCKER_HALF_H = 0.075;
 const ROCKER_SLACK = 0.008;
-// Split between the two halves, midway between the "+" (~1°) and "−" (~29°).
-const ROCKER_SPLIT_DEG = 15;
+// Split between the two halves, midway between the "−" (~40°) and "+" (~68°).
+const ROCKER_SPLIT_DEG = 54;
 
 // The real device powers on/off by holding the top button for a couple of
 // seconds; a short press is play/pause.
@@ -284,7 +286,7 @@ function zoneAt(p: THREE.Vector3): Zone | null {
     const end = (ROCKER_DEG[1] * Math.PI * rXZ) / 180 - ROCKER_HALF_H;
     const along = arc - Math.min(end, Math.max(start, arc));
     if (Math.hypot(along, p.y) <= ROCKER_HALF_H + ROCKER_SLACK) {
-      return { kind: "volume", delta: deg < ROCKER_SPLIT_DEG ? 0.1 : -0.1 };
+      return { kind: "volume", delta: deg < ROCKER_SPLIT_DEG ? -0.1 : 0.1 };
     }
   }
 

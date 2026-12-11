@@ -24,3 +24,4 @@ The Stem Player's grooves run along the diagonals here (`n1` is toward +x, −z)
 
 - **Grooves:** the Stem Player's grooves are soft valleys, a raised cosine 0.036 deep and ±0.16 wide that ramps in from 0.28 to 0.47 from the centre and out from 0.69 to 0.86. `scripts/model/reshape-grooves.py` moulds that shape into the app's model.
 - **LEDs:** four in each groove, centred 0.384, 0.498, 0.611 and 0.725 from the centre (0.381 to 0.719 at the app model's scale).
+- **Side layout:** the app's model had the same side parts in a different order. `scripts/model/side-layout.py` mirrors two stretches of its rim to STEM's order: going round from the next/prev pad (two dots), then the volume pad (− then +), the power pad, the speaker grille, and the port pad (headphone jack, then USB-C).
