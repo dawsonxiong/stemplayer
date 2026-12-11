@@ -726,7 +726,7 @@ function patchLedMaterial(
         #define VALLEY_HALF_W 0.1586
         #define VALLEY_IN vec2( 0.2776, 0.4660 )
         #define VALLEY_OUT vec2( 0.6842, 0.8527 )
-        #define VALLEY_SHADE 0.86
+        #define VALLEY_SHADE 0.95
 
         // three declares normalMatrix only in the vertex prefix, but WebGL
         // uniforms are per-program, so redeclaring it here picks up the value.
