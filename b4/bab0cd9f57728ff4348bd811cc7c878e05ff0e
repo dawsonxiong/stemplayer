@@ -1,0 +1,23 @@
+app/components/device/DeviceCanvas.tsx
+  s_4e774987a25281::t_3d304a45ebda36 602-605,607
+docs/research/models/README.md
+  s_4e774987a25281::t_56abaf7cf7968d 28
+scripts/model/stem-side.py
+  s_4e774987a25281::t_29694b112860cb 48-60,113-123,146-184,187-188,213-215,268,279-282,285-290,295-297,303-304,318-319,328-329
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b4bab0cd9f57728ff4348bd811cc7c878e05ff0e",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
