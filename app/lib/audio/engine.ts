@@ -1,6 +1,7 @@
 import type { StemName } from "../constants";
 import { LIVE_STEMS, type LiveHeader } from "../live-protocol";
-import { EffectsChain, type EffectsSettings } from "./effects";
+import { reverbSend, type FxSteps } from "./dsp/steps";
+import { impulse } from "./effects";
 import type { FromDecoder, ToDecoder } from "./live-decoder.worker";
 import type { FromPlayerNode, PlayerOptions, ToPlayer } from "./live-processor";
 // Vite bundles the worklet on its own and hands back its URL; the linter
@@ -18,6 +19,8 @@ interface StemNode {
   source: AudioNode;
   gain: GainNode;
   analyser: AnalyserNode;
+  /** To the shared reverb, after the stem's level. */
+  send: GainNode;
 }
 
 /** The live player's sample rate, Demucs's. */
@@ -61,6 +64,9 @@ interface LivePlayback {
   port: MessagePort;
   node: AudioWorkletNode | null;
   trims: GainNode[];
+  /** 1 / each stem's stored level, which the worklet undoes before its
+   *  effects. */
+  restore: number[];
   header: LiveHeader | null;
   /** The worklet's last report: its playhead in source samples, and when. */
   pos: number;
@@ -90,8 +96,12 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   /** Where the stems meet, ahead of the effects. */
   private bus: GainNode | null = null;
-  private _effects: EffectsChain | null = null;
-  private effectsSettings: EffectsSettings | null = null;
+  /** One reverb every stem sends to. */
+  private reverb: ConvolverNode | null = null;
+  /** Each stem's effects, kept for a new worklet node. */
+  private fxSteps: Map<StemName, FxSteps> = new Map();
+  /** The song's beat times, for the synced effects. */
+  private grid: Float64Array | null = null;
   /** Each stem's own level; isolation silences on top without losing it. */
   private levels: Map<StemName, number> = new Map();
   private isolated: Set<StemName> = new Set();
@@ -250,11 +260,13 @@ export class AudioEngine {
     if (!keepMix || !this._recorder) this._recorder = new MixRecorder(ctx, this.limiter!);
   }
 
-  /** The bus the stems meet on, and the effects after it. */
+  /** The bus the stems meet on, and the reverb beside it. */
   private setUpBus(ctx: AudioContext): void {
     this.bus = ctx.createGain();
-    this._effects = new EffectsChain(ctx, this.bus, this.masterGain!);
-    if (this.effectsSettings) this._effects.apply(this.effectsSettings);
+    this.bus.connect(this.masterGain!);
+    this.reverb = ctx.createConvolver();
+    this.reverb.buffer = impulse(ctx, 2.4);
+    this.reverb.connect(this.masterGain!);
   }
 
   private addStem(
@@ -269,7 +281,11 @@ export class AudioEngine {
     source.connect(gain);
     gain.connect(analyser);
     analyser.connect(this.bus!);
-    this.stems.set(name, { audio, source, gain, analyser });
+    const send = ctx.createGain();
+    send.gain.value = reverbSend(this.fxSteps.get(name)?.reverb ?? 0);
+    gain.connect(send);
+    send.connect(this.reverb!);
+    this.stems.set(name, { audio, source, gain, analyser, send });
     this.applyGain(name);
   }
 
@@ -285,9 +301,9 @@ export class AudioEngine {
     session.listen({
       header: (header) => {
         live.header = header;
-        // Stored 6 dB down: each trim turns its stem back up.
+        // Stored 6 dB down: the worklet turns each stem back up.
         const restore = header.gain > 0 && header.gain <= 1 ? 1 / header.gain : 1;
-        for (const trim of live.trims) trim.gain.value = restore;
+        live.trims.forEach((_, i) => this.setRestore(live, i, restore));
         live.duration = header.durationHint ?? 0;
       },
       data: (stem, bytes) => tell({ type: "bytes", stem, bytes }, [bytes.buffer]),
@@ -318,10 +334,10 @@ export class AudioEngine {
     if (missing.length > 0) throw new Error(`No ${missing.join(", ")} stem`);
     const live = this.newPlayer(null, { keepMix });
     live.files = { stems: urls, gains };
-    // Each stem's stored level, undone in its trim.
+    // Each stem's stored level, undone in the worklet.
     LIVE_STEMS.forEach((name, i) => {
       const gain = gains[name];
-      live.trims[i]!.gain.value = gain && gain > 0 && gain <= 1 ? 1 / gain : 1;
+      this.setRestore(live, i, gain && gain > 0 && gain <= 1 ? 1 / gain : 1);
     });
 
     // Each stem's length comes with its first response; the longest is the song's.
@@ -394,6 +410,7 @@ export class AudioEngine {
       port: channel.port2,
       node: null,
       trims,
+      restore: LIVE_STEMS.map(() => 1),
       header: null,
       pos: 0,
       ctxTime: ctx.currentTime,
@@ -441,6 +458,13 @@ export class AudioEngine {
     live.node = node;
     this.toPlayer({ type: "port", port: live.port }, [live.port]);
     live.trims.forEach((trim, i) => node.connect(trim, i));
+    // What was set before the node existed.
+    live.restore.forEach((gain, stem) => this.toPlayer({ type: "restore", stem, gain }));
+    LIVE_STEMS.forEach((name, stem) => {
+      const steps = this.fxSteps.get(name);
+      if (steps) this.toPlayer({ type: "fx", stem, steps });
+    });
+    this.toPlayer({ type: "grid", beats: this.grid });
 
     await new Promise<void>((resolve, reject) => {
       node.port.onmessage = (event: MessageEvent<FromPlayerNode>) => {
@@ -495,6 +519,11 @@ export class AudioEngine {
 
   private toPlayer(message: ToPlayer, transfer: Transferable[] = []): void {
     this.live?.node?.port.postMessage(message, transfer);
+  }
+
+  private setRestore(live: LivePlayback, stem: number, gain: number): void {
+    live.restore[stem] = gain;
+    if (live === this.live) this.toPlayer({ type: "restore", stem, gain });
   }
 
   /** Duration from what's arrived, once every stem has. */
@@ -704,9 +733,30 @@ export class AudioEngine {
     for (const [, stem] of this.stems) if (stem.audio) stem.audio.playbackRate = rate;
   }
 
-  setEffects(settings: EffectsSettings): void {
-    this.effectsSettings = settings;
-    this._effects?.apply(settings);
+  /** A stem's effects: in the worklet player, and its reverb send. The
+   *  <audio> fallback has only the reverb. */
+  setStemFx(stem: StemName, steps: FxSteps): void {
+    this.fxSteps.set(stem, steps);
+    this.toPlayer({ type: "fx", stem: LIVE_STEMS.indexOf(stem), steps });
+    const node = this.stems.get(stem);
+    if (node && this.ctx) {
+      const send = node.send.gain;
+      const now = this.ctx.currentTime;
+      send.cancelScheduledValues(now);
+      send.setValueAtTime(send.value, now);
+      send.linearRampToValueAtTime(reverbSend(steps.reverb), now + 0.02);
+    }
+  }
+
+  /** Whether every effect can play, not just the reverb. */
+  get fxSupported(): boolean {
+    return this.mode !== "media";
+  }
+
+  /** The song's beat times, which the synced effects follow. */
+  setGrid(beats: Float64Array | null): void {
+    this.grid = beats;
+    this.toPlayer({ type: "grid", beats });
   }
 
   /** The loop's in point, set before its out point is: live playback keeps
@@ -856,17 +906,18 @@ export class AudioEngine {
    *  switch to the same song's files. */
   dispose({ keepMix = false } = {}): void {
     this.setLoop(null, null);
-    this._effects?.dispose();
-    this._effects = null;
     this.bus?.disconnect();
     this.bus = null;
+    this.reverb?.disconnect();
+    this.reverb = null;
     if (!keepMix) {
       // A new track starts at full mix, as the store does. New audio elements
       // start at normal speed on their own.
       this.levels.clear();
       this.isolated.clear();
       this._recorder = null;
-      this.effectsSettings = null;
+      this.fxSteps.clear();
+      this.grid = null;
     }
     for (const [, stem] of this.stems) {
       if (stem.audio) {
@@ -876,6 +927,7 @@ export class AudioEngine {
       stem.source.disconnect();
       stem.gain.disconnect();
       stem.analyser.disconnect();
+      stem.send.disconnect();
     }
     this.stems.clear();
     const live = this.live;

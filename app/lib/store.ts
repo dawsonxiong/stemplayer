@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import type { DeviceColor, EffectName, StemName } from "./constants";
+import type { DeviceColor, StemName } from "./constants";
+import { NO_FX, type FxName, type FxSteps } from "./audio/dsp/steps";
 import type { Provider } from "./links";
 import type { Analysis } from "./analysis-schema";
 import type { BeatLoop } from "./beats";
@@ -50,10 +51,10 @@ interface PlayerState {
 
   // Effects. effectsMode is on or off; effect is the one that plays.
   effectsMode: boolean;
-  effect: EffectName;
-  echo: { delayTime: number; feedback: number; wet: number };
-  reverb: { size: number; wet: number };
-  filter: { cutoff: number; resonance: number };
+  /** Each stem's effects, as steps. They play in or out of effects mode. */
+  fx: Record<StemName, FxSteps>;
+  /** The effect the grooves set in effects mode. */
+  fxTarget: FxName;
 
   /** The song's beats, key, loudness and overview, once they're known. */
   analysis: Analysis | null;
@@ -81,9 +82,8 @@ interface PlayerState {
   setVolume: (stem: StemName, value: number) => void;
   setIsolated: (stems: StemName[]) => void;
   setSpeed: (speed: number) => void;
-  setEffect: (effect: EffectName) => void;
-  setReverb: (params: Partial<PlayerState["reverb"]>) => void;
-  setFilter: (params: Partial<PlayerState["filter"]>) => void;
+  setStemFx: (stem: StemName, steps: FxSteps) => void;
+  setFxTarget: (fx: FxName) => void;
   setStatus: (status: PlayerState["status"]) => void;
   setPlaying: (playing: boolean) => void;
   setLive: (live: boolean) => void;
@@ -101,7 +101,6 @@ interface PlayerState {
   setErrorMessage: (message: string | null) => void;
   setCanRetry: (canRetry: boolean) => void;
   toggleEffectsMode: () => void;
-  setEcho: (params: Partial<PlayerState["echo"]>) => void;
   setLoop: (params: Partial<PlayerState["loop"]>) => void;
   setBeatLoop: (beatLoop: BeatLoop | null) => void;
   setAnalysis: (analysis: Analysis | null) => void;
@@ -134,10 +133,8 @@ const initialState = {
   isolated: [] as StemName[],
   speed: 1,
   effectsMode: false,
-  effect: "echo" as EffectName,
-  echo: { delayTime: 0.3, feedback: 0.4, wet: 0.5 },
-  reverb: { size: 1.8, wet: 0.4 },
-  filter: { cutoff: 0.55, resonance: 4 },
+  fx: { vocals: NO_FX, drums: NO_FX, bass: NO_FX, other: NO_FX } as Record<StemName, FxSteps>,
+  fxTarget: "filter" as FxName,
   analysis: null as Analysis | null,
   matchLoudness: true,
   loop: { start: null, end: null },
@@ -154,9 +151,8 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setVolume: (stem, value) => set((s) => ({ volumes: { ...s.volumes, [stem]: value } })),
   setIsolated: (isolated) => set({ isolated }),
   setSpeed: (speed) => set({ speed }),
-  setEffect: (effect) => set({ effect }),
-  setReverb: (params) => set((s) => ({ reverb: { ...s.reverb, ...params } })),
-  setFilter: (params) => set((s) => ({ filter: { ...s.filter, ...params } })),
+  setStemFx: (stem, steps) => set((s) => ({ fx: { ...s.fx, [stem]: steps } })),
+  setFxTarget: (fxTarget) => set({ fxTarget }),
   setStatus: (status) => set({ status }),
   setPlaying: (isPlaying) => set({ isPlaying }),
   setLive: (live) => set({ live }),
@@ -174,7 +170,6 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setErrorMessage: (errorMessage) => set({ errorMessage }),
   setCanRetry: (canRetry) => set({ canRetry }),
   toggleEffectsMode: () => set((s) => ({ effectsMode: !s.effectsMode })),
-  setEcho: (params) => set((s) => ({ echo: { ...s.echo, ...params } })),
   setLoop: (params) => set((s) => ({ loop: { ...s.loop, ...params } })),
   setBeatLoop: (beatLoop) => set({ beatLoop }),
   setAnalysis: (analysis) => set({ analysis }),

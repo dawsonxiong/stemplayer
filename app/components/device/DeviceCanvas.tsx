@@ -4,6 +4,7 @@ import { useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { LED_PALETTE, type DeviceColor, type StemName } from "~/lib/constants";
+import { fxLeds } from "~/lib/audio/dsp/steps";
 import { usePlayerStore } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { SCENE_CEILING, SCENE_FLOOR, SCENE_HEIGHT } from "./frame";
@@ -615,14 +616,31 @@ function GroundShadow() {
  *  fragment belongs to, which LED within it, and how far along. Colour comes
  *  from uniforms, so volume can light whole LEDs the way the device does.
  */
+/** In effects mode each groove shows its stem's step of the selected effect:
+ *  the LEDs from `lo` to `hi`, all one colour by `sign`. */
+interface FxDisplay {
+  on: { value: number };
+  lo: THREE.Vector4;
+  hi: THREE.Vector4;
+  sign: THREE.Vector4;
+}
+
 function patchLedMaterial(
   material: THREE.MeshPhysicalMaterial,
   level: THREE.Vector4,
   amp: THREE.Vector4,
   center: THREE.Vector3,
   power: { value: number },
+  fx: FxDisplay,
 ) {
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFxOn = fx.on;
+    shader.uniforms.uFxLo = { value: fx.lo };
+    shader.uniforms.uFxHi = { value: fx.hi };
+    shader.uniforms.uFxSign = { value: fx.sign };
+    // The device's effect colours: cyan up, magenta down.
+    shader.uniforms.uFxPos = { value: new THREE.Color(LED_PALETTE[LED_PALETTE.length - 1]) };
+    shader.uniforms.uFxNeg = { value: new THREE.Color("#da66d6") };
     shader.uniforms.uLevel = { value: level };
     shader.uniforms.uAmp = { value: amp };
     shader.uniforms.uCenter = { value: center };
@@ -698,6 +716,12 @@ function patchLedMaterial(
         vec3 ledEmit = vec3( 0.0 );
         uniform vec4 uLevel;
         uniform vec4 uAmp;
+        uniform float uFxOn;
+        uniform vec4 uFxLo;
+        uniform vec4 uFxHi;
+        uniform vec4 uFxSign;
+        uniform vec3 uFxPos;
+        uniform vec3 uFxNeg;
         uniform vec2 uBand;
         uniform float uOn;
         uniform float uDiffuse;
@@ -786,19 +810,25 @@ function patchLedMaterial(
         //
         // Volume lights WHOLE LEDs: LED i is on once nLit passes it, so
         // dragging never leaves one half-lit.
-        vec3 ledGlow( Groove g, float nLit ) {
+        // In effects mode the lit range is lo..hi in one colour instead.
+        vec3 ledGlow( Groove g, float nLit, float fxLo, float fxHi, vec3 fxTint ) {
           vec3 glow = vec3( 0.0 );
           for ( int k = 0; k < 4; k++ ) {
             float i = float( k );
             float c = mix( uBand.x, uBand.y, ( i + 0.5 ) / LED_COUNT );
             float d = length( vec2( g.along - c, g.dv ) );
-            vec3 lc = ledPalette( i );
+            vec3 lc = mix( ledPalette( i ), fxTint, uFxOn );
+            float lit = mix(
+              step( i + 0.5, nLit ),
+              step( fxLo - 0.5, i ) * step( i, fxHi + 0.5 ),
+              uFxOn
+            );
             lc = max( mix( vec3( dot( lc, vec3( 0.299, 0.587, 0.114 ) ) ), lc, 1.6 ), 0.0 );
             float core = 1.0 - smoothstep( LED_RADIUS * 0.15, LED_RADIUS * 0.8, d );
             float halo = exp( -( d * d ) / ( LED_RADIUS * LED_RADIUS * 1.1 ) );
             float bleed = exp( -( d * d ) / ( LED_BLEED * LED_BLEED * 2.5 * uDiffuse * uDiffuse ) );
             glow += ( mix( lc, vec3( 1.0 ), 0.12 ) * core * 0.8 + lc * halo * 0.75 + lc * bleed * 0.22 * uDiffuse )
-                  * step( i + 0.5, nLit );
+                  * lit;
           }
           return glow;
         }`,
@@ -832,8 +862,11 @@ function patchLedMaterial(
           // Held back and added after tone mapping (below): ACES turns bright
           // saturated light pastel, so the real LEDs' red and blue came out
           // salmon and baby blue.
+          float fxSign = dot( uFxSign, onehot );
+          vec3 fxTint = fxSign < -0.5 ? uFxNeg : uFxPos;
           ledEmit = totalEmissiveRadiance *
-            ledGlow( g, nLit ) * topOnly * uOn * ( 0.8 + a * 1.2 );
+            ledGlow( g, nLit, dot( uFxLo, onehot ), dot( uFxHi, onehot ), fxTint )
+            * topOnly * uOn * ( 0.8 + a * 1.2 );
           totalEmissiveRadiance = vec3( 0.0 );
         }
         `,
@@ -933,7 +966,8 @@ function Device({
     };
     if (zone.kind === "groove") {
       onStemVolume?.(zone.stem, zone.value);
-      if (zone.value >= ISOLATE_FROM) {
+      // In effects mode the whole groove sets the effect; holding isolates nothing.
+      if (zone.value >= ISOLATE_FROM && !usePlayerStore.getState().effectsMode) {
         const stem = zone.stem;
         clearHold();
         holdTimer.current = window.setTimeout(() => {
@@ -996,6 +1030,12 @@ function Device({
   const level = useRef(new THREE.Vector4(1, 1, 1, 1));
   const amp = useRef(new THREE.Vector4(0, 0, 0, 0));
   const power = useRef({ value: 1 });
+  const fx = useRef<FxDisplay>({
+    on: { value: 0 },
+    lo: new THREE.Vector4(),
+    hi: new THREE.Vector4(-1, -1, -1, -1),
+    sign: new THREE.Vector4(),
+  });
   // The shell material can be rebuilt without deviceColor changing (a
   // remount, or a hot reload in dev). Applying the colourway only on colour
   // changes left a rebuilt shell in its default tan while the picker showed
@@ -1046,7 +1086,7 @@ function Device({
         mesh.geometry.computeBoundingBox();
         const center = new THREE.Vector3();
         mesh.geometry.boundingBox!.getCenter(center);
-        patchLedMaterial(mat, level.current, amp.current, center, power.current);
+        patchLedMaterial(mat, level.current, amp.current, center, power.current, fx.current);
         shell = { mesh, center };
       }
     });
@@ -1098,10 +1138,17 @@ function Device({
     }
 
     power.current.value = isOn ? 1 : 0;
+    const { effectsMode, fx: steps, fxTarget } = usePlayerStore.getState();
+    const display = fx.current;
+    display.on.value = effectsMode ? 1 : 0;
     for (let i = 0; i < 4; i++) {
       const stem = ARM_ORDER[i];
       l.setComponent(i, volumes[stem] ?? 0);
       a.setComponent(i, amplitudes[stem] ?? 0);
+      const leds = effectsMode ? fxLeds(fxTarget, steps[stem][fxTarget], LED_PALETTE.length) : null;
+      display.lo.setComponent(i, leds?.lo ?? 0);
+      display.hi.setComponent(i, leds?.hi ?? -1);
+      display.sign.setComponent(i, leds?.sign ?? 0);
     }
   });
 

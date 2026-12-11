@@ -1,42 +1,38 @@
-import { useCallback, useId } from "react";
+import { useId } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { usePlayerStore } from "~/lib/store";
-import { EFFECTS, EFFECT_NAMES, type EffectName } from "~/lib/constants";
-import { syncEffects, toggleEffects } from "~/lib/effects";
+import { STEMS, type StemName } from "~/lib/constants";
+import { clearFx, selectFx, toggleEffects } from "~/lib/effects";
+import { FX_LABELS, FX_NAMES, FX_RANGE, SYNCED_FX, hasFx, isBipolar } from "~/lib/audio/dsp/steps";
 import { Segmented } from "~/components/ui/Segmented";
-import { SliderRow } from "~/components/ui/ControlRow";
 
 interface EffectsPanelProps {
   audioEngine: AudioEngine | null;
 }
 
-const EFFECT_LABELS: Record<EffectName, string> = {
-  echo: "Echo",
-  reverb: "Reverb",
-  filter: "Filter",
-};
+const STEM_NAMES = Object.keys(STEMS) as StemName[];
 
-const percent = (v: number) => `${Math.round(v * 100)}%`;
+/** Keys that pick each effect, in order: Q W R T Y U (E is effects mode). */
+export const FX_KEYS = ["q", "w", "r", "t", "y", "u"] as const;
 
+/** Effects mode: the grooves set each stem's step of the effect picked here,
+ *  as on the device. The panel picks the effect, reads out every stem's
+ *  step, and clears them all. */
 export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
   const effectsMode = usePlayerStore((s) => s.effectsMode);
-  const effect = usePlayerStore((s) => s.effect);
-  const echo = usePlayerStore((s) => s.echo);
-  const reverb = usePlayerStore((s) => s.reverb);
-  const filter = usePlayerStore((s) => s.filter);
+  const fxTarget = usePlayerStore((s) => s.fxTarget);
+  const fx = usePlayerStore((s) => s.fx);
   const status = usePlayerStore((s) => s.status);
+  const hasGrid = usePlayerStore((s) => (s.analysis?.beats.length ?? 0) >= 2);
   const panelId = useId();
 
-  // Every control writes to the store, then the audio catches up with it.
-  const update = useCallback(
-    (change: (store: ReturnType<typeof usePlayerStore.getState>) => void) => {
-      change(usePlayerStore.getState());
-      syncEffects(audioEngine);
-    },
-    [audioEngine],
-  );
-
   if (status !== "ready") return null;
+
+  const active = STEM_NAMES.filter((stem) => hasFx(fx[stem])).length;
+  const bipolar = isBipolar(fxTarget);
+  const name = FX_LABELS[fxTarget].toLowerCase();
+  const signed = (n: number) => (n > 0 && bipolar ? `+${n}` : n === 0 ? "off" : String(n));
+  const onlyReverb = audioEngine ? !audioEngine.fxSupported : false;
 
   return (
     // A plain section under a hairline rather than a box of its own: the
@@ -47,7 +43,7 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
         onClick={() => toggleEffects(audioEngine)}
         role="switch"
         aria-checked={effectsMode}
-        // The controls only exist while effects are on.
+        // The controls only exist in effects mode.
         aria-controls={effectsMode ? panelId : undefined}
         className="group flex items-center gap-2.5 py-1.5 text-body text-ink"
       >
@@ -65,10 +61,15 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
           <path d="M8 17.5h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8" />
         </svg>
         Effects
-        {/* A switch, not a disclosure: the controls show only while effects play. */}
+        {/* Effects set outside effects mode keep playing: say so. */}
+        {!effectsMode && active > 0 && (
+          <span className="ml-auto text-caption text-ink-muted">
+            {active === 1 ? "1 stem" : `${active} stems`}
+          </span>
+        )}
         <span
           aria-hidden="true"
-          className={`ml-auto flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors ${effectsMode ? "bg-ink" : "bg-well group-hover:bg-line-strong"}`}
+          className={`${!effectsMode && active > 0 ? "" : "ml-auto"} flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors ${effectsMode ? "bg-ink" : "bg-well group-hover:bg-line-strong"}`}
         >
           <span
             className={`size-3.5 rounded-full bg-page transition-transform duration-200 ${effectsMode ? "translate-x-3.5" : ""}`}
@@ -80,98 +81,41 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
         <div id={panelId} className="flex flex-col gap-3 pt-2">
           <Segmented
             label="Effect"
-            options={EFFECT_NAMES}
-            value={effect}
-            format={(name) => EFFECT_LABELS[name]}
-            onChange={(name) => update((s) => s.setEffect(name))}
+            options={FX_NAMES}
+            value={fxTarget}
+            format={(fxName) => FX_LABELS[fxName]}
+            onChange={selectFx}
           />
-
-          {effect === "echo" && (
-            <>
-              <SliderRow
-                label="Time"
-                value={echo.delayTime}
-                min={EFFECTS.echo.min}
-                max={EFFECTS.echo.max}
-                format={(v) => `${Math.round(v * 1000)} ms`}
-                onChange={(v) => update((s) => s.setEcho({ delayTime: v }))}
-              />
-              <SliderRow
-                label="Repeats"
-                value={echo.feedback}
-                min={EFFECTS.feedback.min}
-                max={EFFECTS.feedback.max}
-                format={(v) => percent(v / EFFECTS.feedback.max)}
-                onChange={(v) => update((s) => s.setEcho({ feedback: v }))}
-              />
-              <SliderRow
-                label="Mix"
-                value={echo.wet}
-                min={0}
-                max={1}
-                format={percent}
-                onChange={(v) => update((s) => s.setEcho({ wet: v }))}
-              />
-            </>
-          )}
-
-          {effect === "reverb" && (
-            <>
-              <SliderRow
-                label="Size"
-                value={reverb.size}
-                min={EFFECTS.reverbSize.min}
-                max={EFFECTS.reverbSize.max}
-                format={(v) => `${ONE_DECIMAL.format(v)} s`}
-                onChange={(v) => update((s) => s.setReverb({ size: v }))}
-              />
-              <SliderRow
-                label="Mix"
-                value={reverb.wet}
-                min={0}
-                max={1}
-                format={percent}
-                onChange={(v) => update((s) => s.setReverb({ wet: v }))}
-              />
-            </>
-          )}
-
-          {effect === "filter" && (
-            <>
-              <SliderRow
-                label="Cutoff"
-                value={filter.cutoff}
-                min={0}
-                max={1}
-                format={(v) => formatHz(200 * Math.pow(100, v))}
-                onChange={(v) => update((s) => s.setFilter({ cutoff: v }))}
-              />
-              <SliderRow
-                label="Resonance"
-                value={filter.resonance}
-                min={EFFECTS.resonance.min}
-                max={EFFECTS.resonance.max}
-                format={(v) =>
-                  percent(
-                    (v - EFFECTS.resonance.min) / (EFFECTS.resonance.max - EFFECTS.resonance.min),
-                  )
-                }
-                onChange={(v) => update((s) => s.setFilter({ resonance: v }))}
-              />
-            </>
-          )}
+          <p className="text-caption text-ink-muted">
+            Drag a groove to set its stem&rsquo;s {name}
+            {bipolar
+              ? `, ${FX_RANGE[fxTarget].min} to +${FX_RANGE[fxTarget].max}: the middle is off.`
+              : `, 1 to ${FX_RANGE[fxTarget].max}: the hub is off.`}
+            {SYNCED_FX.includes(fxTarget) && !hasGrid && " No beat grid yet, so it keeps 120 BPM."}
+            {onlyReverb && fxTarget !== "reverb" && " This browser plays only the reverb."}
+          </p>
+          <dl aria-label={`Each stem's ${name}`} className="grid grid-cols-4 gap-2">
+            {STEM_NAMES.map((stem) => (
+              <div key={stem} className="flex flex-col items-center gap-0.5">
+                <dt className="text-micro text-ink-muted uppercase">{STEMS[stem].label}</dt>
+                <dd
+                  className={`text-caption tabular-nums ${fx[stem][fxTarget] === 0 ? "text-ink-muted" : "text-ink"}`}
+                >
+                  {signed(fx[stem][fxTarget])}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <button
+            type="button"
+            className="btn-secondary self-start"
+            onClick={() => clearFx(audioEngine)}
+            disabled={active === 0}
+          >
+            Clear all
+          </button>
         </div>
       )}
     </div>
   );
-}
-
-// The reader's own decimal mark: "1,8 s" in much of Europe.
-const ONE_DECIMAL = new Intl.NumberFormat(undefined, {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-function formatHz(hz: number) {
-  return hz >= 1000 ? `${ONE_DECIMAL.format(hz / 1000)} kHz` : `${Math.round(hz)} Hz`;
 }

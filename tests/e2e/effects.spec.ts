@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { TASK_ID, stubFinishedJob } from "./fixtures";
+
+test.beforeEach(async ({ page, context }) => {
+  await stubFinishedJob(context);
+  await page.goto(`/?t=${TASK_ID}`);
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("effects mode sets each stem's step of the picked effect", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.getByRole("button", { name: "Play" }).click();
+
+  // W picks echo and goes into effects mode.
+  await page.keyboard.press("w");
+  const picker = page.getByRole("group", { name: "Effect" });
+  await expect(picker.getByRole("button", { name: "Echo" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  const vocals = page.getByRole("slider", { name: "Vocals echo" });
+  await vocals.focus();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(vocals).toHaveAttribute("aria-valuenow", "2");
+  // A stem with the effect off lights none of its LEDs, whatever its level.
+  const unlit = await page
+    .getByRole("slider", { name: "Bass echo" })
+    .locator("span")
+    .evaluateAll((leds) => new Set(leds.map((el) => el.getAttribute("style"))).size);
+  expect(unlit).toBe(1);
+  const readout = page.getByRole("definition").first();
+  await expect(readout).toHaveText("2");
+
+  // The filter is bipolar: 0 in the middle, down is a low-pass.
+  await picker.getByRole("button", { name: "Filter" }).click();
+  const drums = page.getByRole("slider", { name: "Drums filter" });
+  await drums.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(drums).toHaveAttribute("aria-valuetext", "filter -1");
+
+  // Out of effects mode the sliders are levels again, and the effects play on.
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("e");
+  await expect(page.getByRole("slider", { name: "Vocals", exact: true })).toHaveAttribute(
+    "aria-valuenow",
+    "100",
+  );
+  await expect(page.getByRole("switch", { name: /Effects/ })).toContainText("2 stems");
+
+  await page.keyboard.press("e");
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await expect(page.getByRole("switch", { name: /Effects/ })).not.toContainText("stems");
+  // Still playing, with nothing thrown by the worklet.
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
