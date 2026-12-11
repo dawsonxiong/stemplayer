@@ -1,0 +1,53 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_3354300b040ce5 15,37-43
+app/components/device/Device.tsx
+  s_9f2a4b8e4339d6::t_7bdbbdc1ccd25b 4,49
+app/components/device/DeviceCanvas.tsx
+  s_9f2a4b8e4339d6::t_936db467d972c3 7,626-634,641,644-651,769-775,873-874,880-885,891,925-926,928-929,1029-1030,1093-1098,1149,1201-1203,1208-1211
+app/components/device/Slider.tsx
+  s_9f2a4b8e4339d6::t_314a4ddc56b536 6-7,18-23,26-27,33-35,48,54-67,79,87-89,97,99-108,121-124,127
+app/components/effects/EffectsPanel.tsx
+  s_9f2a4b8e4339d6::t_3c58fa974d48f7 1,4-6,13,15-16,18-20,23-24,26,31-36,46,64-69,72,84-87,89-116
+app/components/transport/KeyboardShortcuts.tsx
+  s_9f2a4b8e4339d6::t_34bbd1efcacd23 3-4,17-18
+app/hooks/useKeyboardShortcuts.ts
+  s_9f2a4b8e4339d6::t_545c636201f1a9 5-7,138-145
+app/hooks/useSliderDrag.ts
+  s_9f2a4b8e4339d6::t_a7d32206f81490 4,20,22
+app/hooks/useSongAnalysis.ts
+  s_9f2a4b8e4339d6::t_838f9b57752b15 4,43-47
+app/lib/audio/dsp/stem-fx.test.ts
+  s_9f2a4b8e4339d6::t_917e48fc115ca2 1-171
+app/lib/audio/dsp/stem-fx.ts
+  s_9f2a4b8e4339d6::t_c1a0b69ae98866 1-454
+app/lib/audio/dsp/steps.ts
+  s_9f2a4b8e4339d6::t_c0fbb6b6c3ced6 1-126
+app/lib/audio/effects.ts
+  s_9f2a4b8e4339d6::t_26496485afe8ca 1-3
+app/lib/audio/engine.ts
+  s_9f2a4b8e4339d6::t_249a1ebb840002 3-4,22-23,67-69,99-104,263,266-269,284-288,304,306,337,340,413,461-467,524-528,736-759,911-912,919-920,930
+app/lib/audio/live-processor.ts
+  s_9f2a4b8e4339d6::t_653766011ff96a 13-15,27-34,103-104,141-149,288,324-330,340-352
+app/lib/effects.ts
+  s_9f2a4b8e4339d6::t_d8fc9b3a013124 2-3,6,8-10,12-53
+app/lib/store.ts
+  s_9f2a4b8e4339d6::t_0007c161f3238d 2-3,54-57,85-86,136-137,154-155
+tests/e2e/effects.spec.ts
+  s_9f2a4b8e4339d6::t_aee665b1adeb04 1-59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "75594834c26fe0fb9e8c8a74c187fcaa0e85ed68",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
