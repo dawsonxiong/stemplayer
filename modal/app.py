@@ -331,14 +331,16 @@ def _download(
 
 
 # Modal's addresses are shared cloud IPs, and YouTube asks most of them to
-# sign in. This Apify actor fetches the audio through residential proxies
-# instead and hands back a link to the file. It charges per minute of audio,
-# plus proxy traffic, so it's only the fallback for a refused download.
-APIFY_ACTOR = "lurkapi~youtube-to-mp3-audio-downloader"
+# sign in. This Apify actor fetches the audio on Apify's side instead and hands
+# back a link to the file. It charges per minute of audio delivered (nothing for
+# a skipped or failed video), so it's only the fallback for a refused download.
+APIFY_ACTOR = "johnvc~youtube-download-api"
 
 
 def _download_via_apify(video_id: str, tmpdir: str) -> dict:
     """The same shape of result as _download, fetched by Apify instead."""
+    from urllib.parse import urlsplit
+
     import requests
 
     token = os.environ.get("APIFY_TOKEN")
@@ -351,15 +353,12 @@ def _download_via_apify(video_id: str, tmpdir: str) -> dict:
             headers={"Authorization": f"Bearer {token}"},
             json={
                 "videoUrls": [f"https://www.youtube.com/watch?v={video_id}"],
+                "format": "audio",
                 "audioFormat": "m4a",
-                # The original stream, not re-encoded.
-                "audioBitrate": "source",
-                "maxVideosPerUrl": 1,
-                # Its default datacenter proxies get refused too.
-                "proxyConfiguration": {
-                    "useApifyProxy": True,
-                    "apifyProxyGroups": ["RESIDENTIAL"],
-                },
+                # The best stream YouTube offers, not re-encoded.
+                "audioQuality": "high",
+                # Skipped before anything downloads, at no charge.
+                "maxMinutes": MAX_DURATION_MINUTES,
             },
             timeout=270,
         )
@@ -369,16 +368,27 @@ def _download_via_apify(video_id: str, tmpdir: str) -> dict:
         raise YouTubeBlocked(YOUTUBE_REFUSED) from e
 
     item = items[0] if isinstance(items, list) and items else {}
-    if item.get("status") != "Success" or not item.get("audioFileUrl"):
-        raise YouTubeBlocked(YOUTUBE_REFUSED) from RuntimeError(f"Apify: {item.get('error')}")
     # Only known now: the refused page never gave a length.
-    if (item.get("duration") or 0) > MAX_DURATION_MINUTES * 60:
+    if item.get("resultType") == "skipped" or (item.get("durationSeconds") or 0) > MAX_DURATION_MINUTES * 60:
         raise UserError(
             f"That song is over {MAX_DURATION_MINUTES} minutes. Try a shorter one."
         )
+    if item.get("resultType") != "file" or not item.get("fileUrl"):
+        raise YouTubeBlocked(YOUTUBE_REFUSED) from RuntimeError(
+            f"Apify: {item.get('errorMessage') or item.get('error')}"
+        )
 
     path = os.path.join(tmpdir, "input_audio.m4a")
-    with requests.get(item["audioFileUrl"], stream=True, timeout=120) as r:
+    # The file sits in the run's key-value store, so read it with the token,
+    # which only ever goes to Apify's own API.
+    file_url = item["fileUrl"]
+    to_apify = urlsplit(file_url)
+    headers = (
+        {"Authorization": f"Bearer {token}"}
+        if to_apify.scheme == "https" and to_apify.hostname == "api.apify.com"
+        else {}
+    )
+    with requests.get(file_url, headers=headers, stream=True, timeout=120) as r:
         r.raise_for_status()
         with open(path, "wb") as f:
             for chunk in r.iter_content(1 << 20):
@@ -390,8 +400,8 @@ def _download_via_apify(video_id: str, tmpdir: str) -> dict:
 # every container on AWS, Azure and Oracle (where the A10s are) to sign in,
 # 21 of 21, and let most on Google Cloud through. It refuses an address, not
 # a video, and containers in one region often share an address, so the
-# stand-ins are in other regions. Apify, at 44–168 s and ~5–8¢ a song, is
-# for when every one is refused (see _fetch).
+# stand-ins are in other regions. Apify, at 44–168 s a song, is for when
+# every one is refused (see _fetch).
 FETCH_FUNCTION = dict(
     image=fetch_image, cloud="gcp", cpu=1.0, memory=1024, timeout=300, scaledown_window=60
 )
