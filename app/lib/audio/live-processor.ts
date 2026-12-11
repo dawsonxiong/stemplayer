@@ -10,6 +10,9 @@
  *  - With too little decoded it plays silence and says it's buffering, then
  *    carries on once there's enough. */
 import type { DecodedBlock, DecodedEnd, FromPlayer } from "./live-decoder.worker";
+import { beatAt } from "../beats";
+import { StemFx, type Clock } from "./dsp/stem-fx";
+import type { FxSteps } from "./dsp/steps";
 
 export type ToPlayer =
   | { type: "port"; port: MessagePort }
@@ -21,7 +24,14 @@ export type ToPlayer =
   | { type: "loop"; start: number; end: number }
   | { type: "loop"; start: null; end: null }
   /** Keep what's decoded from here on, for a loop about to be closed. */
-  | { type: "retain"; from: number | null };
+  | { type: "retain"; from: number | null }
+  /** A stem's effects (dsp/stem-fx.ts). */
+  | { type: "fx"; stem: number; steps: FxSteps }
+  /** 1 / the level a stem was stored at, undone before its effects. */
+  | { type: "restore"; stem: number; gain: number }
+  /** The song's beat times in seconds, for the synced effects; null for
+   *  none yet, which runs them at 120 BPM. */
+  | { type: "grid"; beats: Float64Array | null };
 
 export type FromPlayerNode =
   /** Enough is decoded to start. Once, the first time. */
@@ -90,6 +100,8 @@ class LivePlayer extends scope.AudioWorkletProcessor {
   private retainFrom: number | null = null;
   private gen = 0;
   private quanta = 0;
+  private fx = [0, 1, 2, 3].map(() => new StemFx(scope.sampleRate));
+  private grid: Float64Array | null = null;
   private winL = new Float32Array(WINDOW);
   private winR = new Float32Array(WINDOW);
 
@@ -126,6 +138,15 @@ class LivePlayer extends scope.AudioWorkletProcessor {
       case "retain":
         this.retainFrom = m.from;
         break;
+      case "fx":
+        this.fx[m.stem]?.set(m.steps);
+        return;
+      case "restore":
+        if (this.fx[m.stem]) this.fx[m.stem]!.restore = m.gain;
+        return;
+      case "grid":
+        this.grid = m.beats && m.beats.length >= 2 ? m.beats : null;
+        return;
     }
     this.postState();
   }
@@ -264,6 +285,7 @@ class LivePlayer extends scope.AudioWorkletProcessor {
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const n = outputs[0]?.[0]?.length ?? 128;
     const step = this.step;
+    const from = this.pos;
     this.quanta++;
 
     if (!this.primed && this.ahead(this.opts.prebuffer)) {
@@ -299,6 +321,13 @@ class LivePlayer extends scope.AudioWorkletProcessor {
       }
     }
 
+    // The effects run whether or not anything played, so echoes ring on.
+    const clock = this.clock(from, this.playing && !this.buffering ? step : 0);
+    this.fx.forEach((fx, i) => {
+      const out = outputs[i];
+      if (out?.[0] && out[1]) fx.process(out[0], out[1], n, clock);
+    });
+
     if (this.quanta % STATE_EVERY === 0) this.postState();
     if (this.quanta % PLAYHEAD_EVERY === 0) {
       this.prune();
@@ -306,6 +335,19 @@ class LivePlayer extends scope.AudioWorkletProcessor {
       this.decoder?.postMessage(msg);
     }
     return true;
+  }
+
+  /** The beat at source sample `pos`, and how far each output sample moves
+   *  it at `step` source samples a sample. */
+  private clock(pos: number, step: number): Clock {
+    const rate = this.opts.sourceRate;
+    const t = pos / rate;
+    const perSample = step / rate;
+    const grid = this.grid;
+    if (!grid) return { beat: t * 2, beatsPerSample: perSample * 2 };
+    const beat = beatAt(grid, t);
+    const ahead = beatAt(grid, t + 0.01);
+    return { beat, beatsPerSample: (perSample * (ahead - beat)) / 0.01 };
   }
 
   /** A quantum that may cross the loop's end, wrapping back to its start. */

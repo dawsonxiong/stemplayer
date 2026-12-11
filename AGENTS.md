@@ -12,7 +12,7 @@ Live playback (behind flags, off by default) plays a song while it's still being
 - Modal's `_Live` (`modal/app.py`) opens a WebSocket to `{webhook origin}/api/live/<taskId>/ingest`, authed with `x-webhook-secret`, and sends each stem's MP3 as LAME makes it (`StreamingMP3(on_data=…)`), then `END` with the gains before the upload. It never blocks the encoders; if the relay can't be reached the job carries on and logs `timings.live_error`.
 - `LiveRelay` (`worker/live-relay.ts`), a Durable Object per task, holds the frames in memory and streams them to each reader, interleaved by audio time; a reader resumes with `?from=<offsets>&epoch=<n>`. An alarm clears it 2 minutes after the stream ends.
 - The framing is `app/lib/live-protocol.ts`: `u8 type | u8 stem | u32 value | u32 length | payload`, little-endian. Types: `HEADER`, `DATA` (value: byte offset), `STEM_END` (value: length), `END`, `RESET` (value: new epoch, when a song is separated again whole), `ABORT`, `KEEPALIVE`. `_Live` packs the same layout.
-- In the browser, `LiveSession` (`app/lib/audio/live.ts`) reads the stream, `live-decoder.worker.ts` decodes it with `mpg123-decoder` and posts PCM to one AudioWorklet node (`live-processor.ts`) with an output per stem, through the same gain → analyser → bus → effects → master → limiter graph. `AudioEngine.mode` is `"live"` then; seek, speed, loop and the recorder work in every mode.
+- In the browser, `LiveSession` (`app/lib/audio/live.ts`) reads the stream, `live-decoder.worker.ts` decodes it with `mpg123-decoder` and posts PCM to one AudioWorklet node (`live-processor.ts`) with an output per stem, through the same gain → analyser → bus → master → loudness → limiter graph. `AudioEngine.mode` is `"live"` then; seek, speed, loop and the recorder work in every mode.
 - At "ready", `AudioEngine.completeLive` keeps playing: a stem that streamed whole is its file already; one cut short is filled from its R2 file with a Range GET; one that was rescaled, or whose file doesn't match what streamed, carries on from the file at the frame decoding had reached. If any of that fails, `handOver` loads the files at the same position.
 - It's on: `LIVE_PLAYBACK: "on"` in `wrangler.jsonc` (server), and on by default in the browser where it's supported (`app/lib/audio/live-support.ts`). `?live=0` or `localStorage["stemplayer:live"] = "0"` turns it off in one browser; `LIVE_PLAYBACK: "off"` turns it off for everyone, and the browser then waits for the files as before.
 
@@ -33,6 +33,13 @@ Each song is also analysed: its beats and bars, key, loudness, and an overview f
   - L (or the loop button) loops 4 beats from the beat just heard; the Loop row, `,` and `.` set ½ to 32 (`store.beatLoop`, `app/lib/loop.ts`). Shift+L, or L on a song with no grid, is the loop by hand.
   - A scrubber click while playing, and Shift+← →, land on a beat at the same point in it as now (`app/lib/seek.ts`), so the music keeps time.
 - Don't use madmom's DBN or anything under `madmom/models/`: those weights are non-commercial.
+
+Effects are per stem and set on the device, as on the real one: E (or the Effects switch) puts the grooves in effects mode, Q W R T Y U (or the picker) choose filter, echo, gate, crush, pump or reverb, and dragging a groove sets that stem's step of it. They keep playing outside effects mode.
+
+- The steps and what each sounds like are `app/lib/audio/dsp/steps.ts`; the DSP is plain classes in `app/lib/audio/dsp/stem-fx.ts`, run per stem inside the worklet player (`live-processor.ts`) after it undoes the stem's stored level. Every setting glides over ~10 ms, and at step 0 samples pass through untouched (Vitest checks both).
+- Echo, gate and pump follow the song's beat grid (`AudioEngine.setGrid`, from the analysis), and 120 BPM until it arrives. Reverb is one `ConvolverNode` each stem sends to after its level.
+- The `<audio>` fallback (`?worklet=0`) has only the reverb.
+- LEDs: a bipolar effect (filter, crush, pump) lights the middle LED at 0 and up to two more toward the rim in cyan, or the hub in magenta; the others fill from the hub in cyan. The shader takes them as `uFx*` uniforms in `DeviceCanvas.tsx`.
 
 A song link skips the upload: `/api/link` parses it (`app/lib/links.ts`) and looks it up (`app/lib/links.server.ts`) → `/api/separate` → the Modal job has `fetch_link`, a small CPU function on Google Cloud, download the audio with yt-dlp, then carries on as above. Link audio that libsndfile can't read (YouTube's Opus and AAC) streams into separation through ffmpeg.
 

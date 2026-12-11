@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { fetchAnalysis } from "~/lib/analysis";
+import { beatTimes } from "~/lib/beats";
 import { usePlayerStore } from "~/lib/store";
 
 const MATCH_LOUDNESS_KEY = "stemplayer:matchLoudness";
@@ -38,6 +39,11 @@ export function useSongAnalysis(audioEngine: AudioEngine | null) {
       });
     return () => controller.abort();
   }, [taskId, ready]);
+
+  // The synced effects follow the song's beats.
+  useEffect(() => {
+    audioEngine?.setGrid(beatTimes(analysis));
+  }, [audioEngine, analysis]);
 
   useEffect(() => {
     const gain = matchLoudness ? (analysis?.loudness?.gainDb ?? 0) : 0;

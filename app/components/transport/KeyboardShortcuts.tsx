@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 
-// Only the ones worth learning. Speed and effects still have keys ([ ], E),
-// but each has a button right beside it. Power has no button:
+// Only the ones worth learning. Speed still has keys ([ ]), but its buttons
+// are right beside it. Power has no button:
 // on the device it's holding the centre button, and while it's off the page
 // offers to turn it on.
 const SHORTCUTS: [string, string][] = [
@@ -14,6 +14,8 @@ const SHORTCUTS: [string, string][] = [
   ["L", "Loop 4 beats"],
   [", .", "Halve or double the loop"],
   ["⇧ L", "Loop by hand"],
+  ["E", "Effects mode"],
+  ["Q W R T Y U", "Filter, echo, gate, crush, pump, reverb"],
   ["P", "Turn the device on or off"],
 ];
 

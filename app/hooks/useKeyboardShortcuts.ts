@@ -2,7 +2,9 @@ import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { cycleLoop, resizeLoop, toggleLoop } from "~/lib/loop";
 import { jumpBar } from "~/lib/seek";
-import { toggleEffects } from "~/lib/effects";
+import { selectFx, toggleEffects } from "~/lib/effects";
+import { FX_NAMES } from "~/lib/audio/dsp/steps";
+import { FX_KEYS } from "~/components/effects/EffectsPanel";
 import { MIX_PRESET_NAMES, applyMixPreset, setPower, stepSpeed, toggleIsolated } from "~/lib/mix";
 import { usePlayerStore } from "~/lib/store";
 import type { StemName } from "~/lib/constants";
@@ -130,6 +132,14 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
       if (e.shiftKey && e.code === "KeyL") {
         e.preventDefault();
         cycleLoop(audioEngine);
+        return;
+      }
+
+      // Q W R T Y U — pick an effect for the grooves
+      const fxIndex = (FX_KEYS as readonly string[]).indexOf(e.key.toLowerCase());
+      if (fxIndex >= 0 && !e.shiftKey) {
+        e.preventDefault();
+        selectFx(FX_NAMES[fxIndex]!);
         return;
       }
 

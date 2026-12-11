@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { STEMS, type StemName } from "~/lib/constants";
 import { audibleLevels, setPower, setStemIsolated } from "~/lib/mix";
+import { setStemLevel } from "~/lib/effects";
 import { usePlayerStore } from "~/lib/store";
 import { useAnimationFrame } from "~/hooks/useAnimationFrame";
 import type { AudioEngine } from "~/lib/audio/engine";
@@ -45,10 +46,7 @@ export function Device({ audioEngine }: DeviceProps) {
   );
 
   const handleStemVolume = useCallback(
-    (stem: StemName, value: number) => {
-      usePlayerStore.getState().setVolume(stem, value);
-      audioEngine?.setVolume(stem, value);
-    },
+    (stem: StemName, value: number) => setStemLevel(audioEngine, stem, value),
     [audioEngine],
   );
 
