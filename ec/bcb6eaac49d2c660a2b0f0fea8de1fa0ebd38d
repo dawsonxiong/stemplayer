@@ -1,0 +1,43 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_f007af92dca708 42
+app/app.css
+  s_9f2a4b8e4339d6::t_eabb0964a88bb1 331
+app/components/device/DeviceCanvas.tsx
+  s_9f2a4b8e4339d6::t_3094e0542fe417 29-34,137-138,176-189,204-206,641-642,682-684,689-692,698,702,732-735,739-744,753,755,758-760,780-781,784-790,816,866,1148
+app/components/device/DeviceLoader.tsx
+  s_9f2a4b8e4339d6::t_3dd74c1a9bb5ba 3
+app/components/device/Slider.tsx
+  s_9f2a4b8e4339d6::t_5b461004a2e514 23
+app/components/ui/LedDots.tsx
+  s_9f2a4b8e4339d6::t_3e73449208bec5 5
+app/lib/audio/dsp/stem-fx.test.ts
+  s_9f2a4b8e4339d6::t_89d4b47ff15b49 62-70
+app/lib/audio/dsp/steps.ts
+  s_9f2a4b8e4339d6::t_2016dea723f5ec 50-53,57-58,60,62-66
+app/lib/constants.ts
+  s_9f2a4b8e4339d6::t_a6b88f6c595831 8-13
+docs/research/models/README.md
+  s_9f2a4b8e4339d6::t_0003b92b96a77f 1-26
+scripts/model/glb.py
+  s_9f2a4b8e4339d6::t_ef00a997d271d4 1-65
+scripts/model/reshape-grooves.py
+  s_9f2a4b8e4339d6::t_18c9d11e5bfff7 1-257
+scripts/model/sm3d-to-glb.py
+  s_9f2a4b8e4339d6::t_a6286e08c649b7 1-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ecbcb6eaac49d2c660a2b0f0fea8de1fa0ebd38d",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
