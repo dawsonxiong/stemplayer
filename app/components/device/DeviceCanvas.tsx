@@ -133,8 +133,8 @@ function buildClearInterior(): THREE.Group {
     metalness: 0.2,
   });
   const chip = new THREE.MeshStandardMaterial({ color: "#202123", roughness: 0.4, metalness: 0.1 });
-  // Unlit: the LEDs on the shell already glow over it, and a glow of its
-  // own made it read as a slab floating under the groove.
+  // Unlit: the LEDs on the shell already glow over them, and a glow of their
+  // own made them read as floating under the groove.
   const guide = new THREE.MeshStandardMaterial({ color: "#ecebe6", roughness: 0.85 });
   const ring = new THREE.MeshStandardMaterial({ color: "#1e1f21", roughness: 0.5 });
   const cell = new THREE.MeshStandardMaterial({
@@ -172,29 +172,20 @@ function buildClearInterior(): THREE.Group {
     });
   }
 
-  // A stadium along +x, extruded upward, under the LEDs: the length of the
-  // LED band (0.325 to 0.775 along the arm) and narrower than the valley's
-  // floor, so it reads as the light guide under the strip.
-  const halfW = 0.05;
-  const start = 0.325;
-  const length = 0.45;
-  const stadium = new THREE.Shape();
-  stadium.moveTo(halfW, -halfW);
-  stadium.lineTo(length - halfW, -halfW);
-  stadium.absarc(length - halfW, 0, halfW, -Math.PI / 2, Math.PI / 2, false);
-  stadium.lineTo(halfW, halfW);
-  stadium.absarc(halfW, 0, halfW, Math.PI / 2, (3 * Math.PI) / 2, false);
-  const channel = new THREE.ExtrudeGeometry(stadium, {
-    depth: 0.025,
-    bevelEnabled: false,
-    curveSegments: 12,
-  });
-  channel.rotateX(-Math.PI / 2);
-  // Under the valley floor (about 0.30 at the outer end, deepest 0.036 below
-  // the dome), so looking at an angle shifts it as little as possible
-  // against the LEDs above.
-  channel.translate(start, 0.265, 0);
-  for (let i = 0; i < 4; i++) add(channel, guide, (m) => (m.rotation.y = (i * Math.PI) / 2));
+  // One small LED package on the board under each light, as on the real
+  // device. A strip close under the valley floor refracted through it into
+  // bright bars; down on the board, the shell blurs them into the glow.
+  const led = new THREE.BoxGeometry(0.034, 0.01, 0.034);
+  for (let arm = 0; arm < 4; arm++) {
+    const angle = (arm * Math.PI) / 2;
+    for (let i = 0; i < 4; i++) {
+      const r = LED_R_MIN + ((i + 0.5) / 4) * (LED_R_MAX - LED_R_MIN);
+      add(led, guide, (m) => {
+        m.position.set(Math.cos(angle) * r, 0.177, Math.sin(angle) * r);
+        m.rotation.y = -angle;
+      });
+    }
+  }
 
   add(new THREE.TorusGeometry(0.135, 0.016, 12, 48), ring, (m) => {
     m.position.y = 0.4;
