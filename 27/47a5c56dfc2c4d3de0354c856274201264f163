@@ -1,0 +1,26 @@
+scripts/model/stem-side.py
+  s_4e774987a25281::t_29ef9f0f63ddb4 1-276,284
+  s_4e774987a25281::t_4746161ffec513 277-283,285-345
+docs/research/models/README.md
+  s_4e774987a25281::t_111f8d370db05a 28
+scripts/model/meshcut.py
+  s_4e774987a25281::t_446e5c6df284c9 1-234
+scripts/model/side-layout.py
+  s_4e774987a25281::t_7c92133c0167c7 40,77,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2747a5c56dfc2c4d3de0354c856274201264f163",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
