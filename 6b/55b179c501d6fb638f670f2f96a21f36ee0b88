@@ -1,0 +1,19 @@
+app/components/device/DeviceCanvas.tsx
+  s_4e774987a25281::t_f0af3e5cccf19a 136-137,175-188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b55b179c501d6fb638f670f2f96a21f36ee0b88",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "unknown"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
