@@ -2,7 +2,7 @@ import { LED_PALETTE } from "~/lib/constants";
 
 const STEP_MS = 120;
 
-/** The device's five LED colours lighting in turn: the app's loading mark. */
+/** The device's four LED colours lighting in turn: the app's loading mark. */
 export function LedDots() {
   return (
     <span className="flex gap-2" aria-hidden="true">

@@ -59,13 +59,15 @@ describe("steps", () => {
     expect(stepFromLevel("echo", 1)).toBe(7);
   });
 
-  it("light the middle LED and out from it, or fill from the hub", () => {
-    expect(fxLeds("filter", 0)).toEqual({ lo: 2, hi: 2, sign: 0 });
-    expect(fxLeds("filter", 6)).toEqual({ lo: 2, hi: 4, sign: 1 });
-    expect(fxLeds("filter", -1)).toEqual({ lo: 1, hi: 2, sign: -1 });
-    expect(fxLeds("echo", 0)).toBeNull();
-    expect(fxLeds("echo", 1)).toEqual({ lo: 0, hi: 0, sign: 1 });
-    expect(fxLeds("echo", 7)).toEqual({ lo: 0, hi: 4, sign: 1 });
+  it("light out from the middle of four LEDs, or fill from the hub", () => {
+    expect(fxLeds("filter", 0, 4)).toBeNull();
+    expect(fxLeds("filter", 1, 4)).toEqual({ lo: 2, hi: 2, sign: 1 });
+    expect(fxLeds("filter", 6, 4)).toEqual({ lo: 2, hi: 3, sign: 1 });
+    expect(fxLeds("filter", -3, 4)).toEqual({ lo: 1, hi: 1, sign: -1 });
+    expect(fxLeds("filter", -4, 4)).toEqual({ lo: 0, hi: 1, sign: -1 });
+    expect(fxLeds("echo", 0, 4)).toBeNull();
+    expect(fxLeds("echo", 1, 4)).toEqual({ lo: 0, hi: 0, sign: 1 });
+    expect(fxLeds("echo", 7, 4)).toEqual({ lo: 0, hi: 3, sign: 1 });
   });
 
   it("move the filter an octave a step", () => {

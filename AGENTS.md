@@ -39,7 +39,7 @@ Effects are per stem and set on the device, as on the real one: E (or the Effect
 - The steps and what each sounds like are `app/lib/audio/dsp/steps.ts`; the DSP is plain classes in `app/lib/audio/dsp/stem-fx.ts`, run per stem inside the worklet player (`live-processor.ts`) after it undoes the stem's stored level. Every setting glides over ~10 ms, and at step 0 samples pass through untouched (Vitest checks both).
 - Echo, gate and pump follow the song's beat grid (`AudioEngine.setGrid`, from the analysis), and 120 BPM until it arrives. Reverb is one `ConvolverNode` each stem sends to after its level.
 - The `<audio>` fallback (`?worklet=0`) has only the reverb.
-- LEDs: a bipolar effect (filter, crush, pump) lights the middle LED at 0 and up to two more toward the rim in cyan, or the hub in magenta; the others fill from the hub in cyan. The shader takes them as `uFx*` uniforms in `DeviceCanvas.tsx`.
+- LEDs: at 0 none light. A bipolar effect (filter, crush, pump) lights out from the middle of the four: up to two toward the rim in cyan above 0, toward the hub in magenta below. The others fill from the hub in cyan. The shader takes them as `uFx*` uniforms in `DeviceCanvas.tsx`.
 
 A song link skips the upload: `/api/link` parses it (`app/lib/links.ts`) and looks it up (`app/lib/links.server.ts`) → `/api/separate` → the Modal job has `fetch_link`, a small CPU function on Google Cloud, download the audio with yt-dlp, then carries on as above. Link audio that libsndfile can't read (YouTube's Opus and AAC) streams into separation through ffmpeg.
 

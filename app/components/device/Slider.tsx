@@ -17,11 +17,10 @@ const KEY_STEP = 1 / LED_COUNT;
 
 const FX_COLOURS = {
   1: "var(--color-led-cyan)",
-  0: "var(--color-ink)",
   [-1]: "var(--color-led-magenta)",
 };
 
-/** A flat copy of one groove: five LEDs that fill from the hub outward, lit in
+/** A flat copy of one groove: four LEDs that fill from the hub outward, lit in
  *  the same cyan-to-magenta ramp. It is also the keyboard and screen reader
  *  route to the mix, which the 3D canvas cannot offer. In effects mode it
  *  sets and shows the stem's step of the selected effect instead. */

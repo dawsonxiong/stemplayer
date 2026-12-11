@@ -47,21 +47,23 @@ export function stepFromLevel(fx: FxName, level: number): number {
   return clampStep(fx, isBipolar(fx) ? (v * 2 - 1) * max : v * max);
 }
 
-/** Which of the five LEDs a step lights, hub (0) to rim (4), and in which
- *  colour: +1 cyan, -1 magenta, 0 the neutral middle of a bipolar effect at
- *  0. Null lights none. Bipolar effects light the middle LED and up to two
- *  more toward the rim (positive) or the hub (negative). */
+/** Which of a groove's `count` LEDs a step lights, hub (0) to rim, and in
+ *  which colour: +1 cyan, -1 magenta. Null lights none, as at 0. Bipolar
+ *  effects light out from the middle: toward the rim above 0, toward the
+ *  hub below. */
 export function fxLeds(
   fx: FxName,
   step: number,
-  count = 5,
-): { lo: number; hi: number; sign: -1 | 0 | 1 } | null {
+  count: number,
+): { lo: number; hi: number; sign: -1 | 1 } | null {
   const { max } = FX_RANGE[fx];
+  if (step === 0) return null;
   if (isBipolar(fx)) {
-    const mid = (count - 1) / 2;
-    if (step === 0) return { lo: mid, hi: mid, sign: 0 };
-    const k = Math.ceil((Math.abs(step) / max) * mid);
-    return step > 0 ? { lo: mid, hi: mid + k, sign: 1 } : { lo: mid - k, hi: mid, sign: -1 };
+    const half = Math.floor(count / 2);
+    const k = Math.ceil((Math.abs(step) / max) * half - 1e-9);
+    return step > 0
+      ? { lo: count - half, hi: count - half + k - 1, sign: 1 }
+      : { lo: half - k, hi: half - 1, sign: -1 };
   }
   const n = Math.ceil((step / max) * count - 1e-9);
   return n <= 0 ? null : { lo: 0, hi: n - 1, sign: 1 };
