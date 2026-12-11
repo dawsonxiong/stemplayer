@@ -39,7 +39,13 @@ pnpm build
 pnpm run deploy
 pnpm wrangler tail
 modal deploy modal/app.py
+pnpm test         # Vitest: pure code, app/**/*.test.ts
+pnpm test:e2e     # Playwright smoke tests of the production build, API stubbed in the browser
+uv run --python 3.11 --with-requirements modal/tests/requirements.txt pytest -q modal/tests
+uv run --python 3.11 --with numpy --with lameenc==1.8.4 scripts/make-test-stems.py  # regenerate tests/fixtures/stems
 ```
+
+The e2e fixtures are synthetic stems encoded with lameenc as production encodes them. Don't swap in ffmpeg-made MP3s: their Xing frame would count as audio in `app/lib/audio/mp3-frames.ts`. `.github/workflows/test.yml` runs all of the above on every push and pull request.
 
 ## Stack — do not swap without asking
 
