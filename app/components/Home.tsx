@@ -5,7 +5,12 @@ import { preload } from "react-dom";
 import { Device } from "~/components/device/Device";
 import { ColorPicker } from "~/components/device/ColorPicker";
 import { DeviceIcon } from "~/components/device/DeviceIcon";
-import { LoudnessControl, MasterVolume } from "~/components/device/MasterVolume";
+import {
+  LoopLength,
+  LoudnessControl,
+  MasterVolume,
+  MixPresets,
+} from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
@@ -545,6 +550,8 @@ export function Home() {
               as the effect sliders below. */}
           {status === "ready" && (
             <div className="panel-in flex w-full flex-col gap-3">
+              <MixPresets audioEngine={audioEngine} />
+              <LoopLength audioEngine={audioEngine} />
               <MasterVolume audioEngine={audioEngine} />
               <LoudnessControl />
               <SpeedControl audioEngine={audioEngine} />

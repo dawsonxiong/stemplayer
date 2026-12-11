@@ -4,6 +4,7 @@ import { usePlayerStore } from "~/lib/store";
 import { useAnimationFrame } from "~/hooks/useAnimationFrame";
 import { formatTime } from "~/lib/utils/format";
 import { overviewLevels } from "~/lib/analysis";
+import { seekNear } from "~/lib/seek";
 import { OVERVIEW_CURVE, type Analysis } from "~/lib/analysis-schema";
 
 interface ScrubberProps {
@@ -90,9 +91,10 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
       if (!trackRef.current || !audioEngine) return;
       const rect = trackRef.current.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      seekTo(ratio * audioEngine.duration);
+      // On the beat while playing, so a click lands in time.
+      seekNear(audioEngine, ratio * audioEngine.duration);
     },
-    [audioEngine, seekTo],
+    [audioEngine],
   );
 
   const handlePointerDown = useCallback(

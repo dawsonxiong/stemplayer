@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { DeviceColor, EffectName, StemName } from "./constants";
 import type { Provider } from "./links";
 import type { Analysis } from "./analysis-schema";
+import type { BeatLoop } from "./beats";
 
 /** Where a song is in the pipeline. Kept after a failure to show which broke.
  *  An upload goes upload → start → separate → load. A link is looked up
@@ -61,6 +62,8 @@ interface PlayerState {
 
   // Loop. Only a start means the out point is still to be set.
   loop: { start: number | null; end: number | null };
+  /** The loop on the beat grid, when it was set by beats rather than by hand. */
+  beatLoop: BeatLoop | null;
 
   // Recording
   isRecording: boolean;
@@ -100,6 +103,7 @@ interface PlayerState {
   toggleEffectsMode: () => void;
   setEcho: (params: Partial<PlayerState["echo"]>) => void;
   setLoop: (params: Partial<PlayerState["loop"]>) => void;
+  setBeatLoop: (beatLoop: BeatLoop | null) => void;
   setAnalysis: (analysis: Analysis | null) => void;
   setMatchLoudness: (on: boolean) => void;
   setRecording: (recording: boolean) => void;
@@ -137,6 +141,7 @@ const initialState = {
   analysis: null as Analysis | null,
   matchLoudness: true,
   loop: { start: null, end: null },
+  beatLoop: null as BeatLoop | null,
   isRecording: false,
   deviceColor: "tan" as const,
   masterVolume: 1,
@@ -171,6 +176,7 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   toggleEffectsMode: () => set((s) => ({ effectsMode: !s.effectsMode })),
   setEcho: (params) => set((s) => ({ echo: { ...s.echo, ...params } })),
   setLoop: (params) => set((s) => ({ loop: { ...s.loop, ...params } })),
+  setBeatLoop: (beatLoop) => set({ beatLoop }),
   setAnalysis: (analysis) => set({ analysis }),
   setMatchLoudness: (matchLoudness) => set({ matchLoudness }),
   setRecording: (isRecording) => set({ isRecording }),

@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
-import { cycleLoop } from "~/lib/loop";
+import { cycleLoop, resizeLoop, toggleLoop } from "~/lib/loop";
+import { jumpBar } from "~/lib/seek";
 import { toggleEffects } from "~/lib/effects";
-import { setPower, stepSpeed, toggleIsolated } from "~/lib/mix";
+import { MIX_PRESET_NAMES, applyMixPreset, setPower, stepSpeed, toggleIsolated } from "~/lib/mix";
 import { usePlayerStore } from "~/lib/store";
 import type { StemName } from "~/lib/constants";
 
@@ -12,6 +13,9 @@ const STEM_KEYS: Record<string, StemName> = {
   "3": "bass",
   "4": "other",
 };
+
+// 5–8: All, Karaoke, Acapella, Rhythm.
+const PRESET_KEYS: Record<string, number> = { "5": 0, "6": 1, "7": 2, "8": 3 };
 
 // By physical key, since Shift turns "1" into "!" on most layouts.
 const STEM_CODES: Record<string, StemName> = {
@@ -99,6 +103,21 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
         return;
       }
 
+      // 5–8 — mix presets
+      const preset = PRESET_KEYS[e.key];
+      if (preset !== undefined) {
+        e.preventDefault();
+        applyMixPreset(audioEngine, MIX_PRESET_NAMES[preset]!);
+        return;
+      }
+
+      // , and . — the beat loop half or twice as long
+      if (e.key === "," || e.key === ".") {
+        e.preventDefault();
+        resizeLoop(audioEngine, e.key === "," ? "halve" : "double");
+        return;
+      }
+
       // E — effects on or off
       if (e.key === "e" || e.key === "E") {
         e.preventDefault();
@@ -106,10 +125,25 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
         return;
       }
 
-      // L — loop in / out / clear
-      if (e.key === "l" || e.key === "L") {
+      // Shift+L — a loop by hand: in, out, clear. Before L, which Shift
+      // makes "L".
+      if (e.shiftKey && e.code === "KeyL") {
         e.preventDefault();
         cycleLoop(audioEngine);
+        return;
+      }
+
+      // L — a 4-beat loop, or clear
+      if (e.key === "l" || e.key === "L") {
+        e.preventDefault();
+        toggleLoop(audioEngine);
+        return;
+      }
+
+      // Shift+Left/Right — a bar back or on
+      if (audioEngine && seeking && e.shiftKey) {
+        e.preventDefault();
+        jumpBar(audioEngine, e.key === "ArrowLeft" ? -1 : 1);
         return;
       }
 

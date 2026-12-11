@@ -1,7 +1,8 @@
 interface SegmentedProps<T extends string | number> {
   label: string;
   options: readonly T[];
-  value: T;
+  /** Null for none of them. */
+  value: T | null;
   onChange: (value: T) => void;
   format?: (value: T) => string;
 }

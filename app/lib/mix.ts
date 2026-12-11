@@ -41,6 +41,43 @@ export function audibleLevels(
   return out;
 }
 
+/** Mixes a key or a tap away: 5–8, or the Mix row. */
+export const MIX_PRESETS = {
+  All: { vocals: 1, drums: 1, bass: 1, other: 1 },
+  Karaoke: { vocals: 0, drums: 1, bass: 1, other: 1 },
+  Acapella: { vocals: 1, drums: 0, bass: 0, other: 0 },
+  Rhythm: { vocals: 0, drums: 1, bass: 1, other: 0 },
+} as const satisfies Record<string, Record<StemName, number>>;
+
+export type MixPreset = keyof typeof MIX_PRESETS;
+export const MIX_PRESET_NAMES = Object.keys(MIX_PRESETS) as MixPreset[];
+
+/** Sets every stem's level to the preset's, and stops any isolating. */
+export function applyMixPreset(audioEngine: AudioEngine | null, preset: MixPreset) {
+  const store = usePlayerStore.getState();
+  store.setIsolated([]);
+  audioEngine?.setIsolated([]);
+  for (const [stem, level] of Object.entries(MIX_PRESETS[preset]) as [StemName, number][]) {
+    store.setVolume(stem, level);
+    audioEngine?.setVolume(stem, level);
+  }
+}
+
+/** The preset the mix is at, if it's at one. */
+export function currentMixPreset(
+  volumes: Record<StemName, number>,
+  isolated: StemName[],
+): MixPreset | null {
+  if (isolated.length > 0) return null;
+  return (
+    MIX_PRESET_NAMES.find((name) =>
+      (Object.keys(volumes) as StemName[]).every(
+        (stem) => Math.abs(volumes[stem] - MIX_PRESETS[name][stem]) < 0.01,
+      ),
+    ) ?? null
+  );
+}
+
 /** Powering off silences and stops, like pulling the plug. Shared by the
  *  device's centre button, the P key and the power button on the page. */
 export function setPower(audioEngine: AudioEngine | null, on: boolean) {
