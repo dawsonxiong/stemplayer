@@ -6,6 +6,14 @@ import { Segmented } from "~/components/ui/Segmented";
 import { MIX_PRESET_NAMES, applyMixPreset, currentMixPreset } from "~/lib/mix";
 import { LOOP_BEATS } from "~/lib/beats";
 import { setLoopLength } from "~/lib/loop";
+import { ALL_KEYS, camelot, keyId, parseKeyId, shortName, transposeKey } from "~/lib/key";
+import {
+  TRANSPOSE_RANGE,
+  setKeyOverride,
+  songKey,
+  stepTranspose,
+  toggleKeepPitch,
+} from "~/lib/pitch";
 
 interface MasterVolumeProps {
   audioEngine: AudioEngine | null;
@@ -84,6 +92,83 @@ export function LoopLength({ audioEngine }: MasterVolumeProps) {
         format={(beats) => (beats === 0.5 ? "½" : String(beats))}
         onChange={(beats) => setLoopLength(audioEngine, beats)}
       />
+    </ControlRow>
+  );
+}
+
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
+
+/** Transpose, -6 to +6 semitones, showing where it takes the song's key, and
+ *  whether speed changes keep the pitch. Tapping the key picks the song's
+ *  key by hand when the analysis got it wrong. */
+export function KeyControl() {
+  const transpose = usePlayerStore((s) => s.transpose);
+  const keepPitch = usePlayerStore((s) => s.keepPitch);
+  const analysisKey = usePlayerStore((s) => s.analysis?.key);
+  const override = usePlayerStore((s) => s.keyOverride);
+  const taskId = usePlayerStore((s) => s.taskId);
+  const key = songKey(analysisKey, override);
+  const shifted = key && transposeKey(key, transpose);
+
+  let reading: string;
+  if (!key) reading = transpose === 0 ? "Original" : `${signed(transpose)} semitones`;
+  else if (transpose === 0) reading = `${shortName(key)} · ${camelot(key)}`;
+  else
+    reading = `${shortName(key)} → ${shortName(shifted!)} · ${camelot(key)} → ${camelot(shifted!)}`;
+
+  return (
+    <ControlRow label="Key">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          className="btn-icon text-body text-ink-muted"
+          onClick={() => stepTranspose(-1)}
+          disabled={transpose <= -TRANSPOSE_RANGE}
+          aria-label="Down a semitone"
+          title="Down a semitone (-)"
+        >
+          −
+        </button>
+        <label className="relative min-w-0 flex-1 cursor-pointer text-center text-caption text-ink tabular-nums">
+          <span aria-live="polite">{reading}</span>
+          {transpose !== 0 && <span className="text-ink-muted"> ({signed(transpose)})</span>}
+          {/* Over the reading, unseen: picking the song's key by hand. */}
+          <select
+            aria-label="The song's key"
+            className="absolute inset-0 cursor-pointer opacity-0"
+            value={override ? keyId(override) : ""}
+            onChange={(e) => setKeyOverride(taskId, parseKeyId(e.target.value))}
+          >
+            <option value="">
+              {analysisKey ? `As analysed (${shortName(analysisKey)})` : "Not known"}
+            </option>
+            {ALL_KEYS.map((k) => (
+              <option key={keyId(k)} value={keyId(k)}>
+                {shortName(k)} · {camelot(k)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn-icon text-body text-ink-muted"
+          onClick={() => stepTranspose(1)}
+          disabled={transpose >= TRANSPOSE_RANGE}
+          aria-label="Up a semitone"
+          title="Up a semitone (=)"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={toggleKeepPitch}
+          aria-pressed={keepPitch}
+          title="Speed changes keep the pitch (K)"
+          className={`shrink-0 rounded-full border border-line px-2.5 py-1 text-caption transition-colors ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+        >
+          Keep pitch
+        </button>
+      </div>
     </ControlRow>
   );
 }

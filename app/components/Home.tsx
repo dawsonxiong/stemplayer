@@ -7,6 +7,7 @@ import { ColorPicker } from "~/components/device/ColorPicker";
 import { DeviceIcon } from "~/components/device/DeviceIcon";
 import {
   LoopLength,
+  KeyControl,
   LoudnessControl,
   MasterVolume,
   MixPresets,
@@ -22,6 +23,7 @@ import { HistoryList } from "~/components/upload/HistoryList";
 import { useAudioEngine } from "~/hooks/useAudioEngine";
 import { LedDots } from "~/components/ui/LedDots";
 import { useKeyboardShortcuts } from "~/hooks/useKeyboardShortcuts";
+import { usePitch } from "~/hooks/usePitch";
 import { useSongAnalysis } from "~/hooks/useSongAnalysis";
 import { usePlayerStore, type Source, type Stage } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
@@ -105,6 +107,7 @@ export function Home() {
 
   useKeyboardShortcuts(audioEngine);
   useSongAnalysis(audioEngine);
+  usePitch(audioEngine);
 
   /** Splits a song from a file or a link, then loads its stems. */
   const split = useCallback(
@@ -555,6 +558,7 @@ export function Home() {
               <MasterVolume audioEngine={audioEngine} />
               <LoudnessControl />
               <SpeedControl audioEngine={audioEngine} />
+              <KeyControl />
             </div>
           )}
           <EffectsPanel audioEngine={audioEngine} />

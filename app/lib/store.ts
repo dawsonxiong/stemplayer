@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { DeviceColor, StemName } from "./constants";
 import { NO_FX, type FxName, type FxSteps } from "./audio/dsp/steps";
+import type { Key } from "./key";
 import type { Provider } from "./links";
 import type { Analysis } from "./analysis-schema";
 import type { BeatLoop } from "./beats";
@@ -60,6 +61,12 @@ interface PlayerState {
   analysis: Analysis | null;
   /** Play every song at about the same loudness (its analysis's gain). */
   matchLoudness: boolean;
+  /** Semitones the song is shifted, -6 to 6. */
+  transpose: number;
+  /** Speed changes keep the pitch rather than moving it like a turntable. */
+  keepPitch: boolean;
+  /** The song's key picked by hand, over the analysis's. */
+  keyOverride: Key | null;
 
   // Loop. Only a start means the out point is still to be set.
   loop: { start: number | null; end: number | null };
@@ -105,6 +112,9 @@ interface PlayerState {
   setBeatLoop: (beatLoop: BeatLoop | null) => void;
   setAnalysis: (analysis: Analysis | null) => void;
   setMatchLoudness: (on: boolean) => void;
+  setTranspose: (transpose: number) => void;
+  setKeepPitch: (keepPitch: boolean) => void;
+  setKeyOverride: (keyOverride: Key | null) => void;
   setRecording: (recording: boolean) => void;
   setDeviceColor: (color: DeviceColor) => void;
   setMasterVolume: (value: number) => void;
@@ -137,6 +147,9 @@ const initialState = {
   fxTarget: "filter" as FxName,
   analysis: null as Analysis | null,
   matchLoudness: true,
+  transpose: 0,
+  keepPitch: false,
+  keyOverride: null as Key | null,
   loop: { start: null, end: null },
   beatLoop: null as BeatLoop | null,
   isRecording: false,
@@ -174,6 +187,9 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setBeatLoop: (beatLoop) => set({ beatLoop }),
   setAnalysis: (analysis) => set({ analysis }),
   setMatchLoudness: (matchLoudness) => set({ matchLoudness }),
+  setTranspose: (transpose) => set({ transpose }),
+  setKeepPitch: (keepPitch) => set({ keepPitch }),
+  setKeyOverride: (keyOverride) => set({ keyOverride }),
   setRecording: (isRecording) => set({ isRecording }),
   setDeviceColor: (deviceColor) => set({ deviceColor }),
   setMasterVolume: (masterVolume) => set({ masterVolume }),
@@ -185,6 +201,7 @@ export const usePlayerStore = create<PlayerState>((set) => ({
       deviceColor: s.deviceColor,
       masterVolume: s.masterVolume,
       matchLoudness: s.matchLoudness,
+      keepPitch: s.keepPitch,
       isOn: s.isOn,
     })),
 }));

@@ -33,3 +33,7 @@ SOFTWARE.
 ## beat_this
 
 Beat and downbeat tracking on Modal uses beat_this (https://github.com/CPJKU/beat_this) and its `final0` checkpoint, both MIT-licensed (Copyright (c) 2024 Institute of Computational Perception, JKU Linz, Austria). They're installed into the Modal image, not copied here.
+
+## Signalsmith Stretch
+
+Pitch shifting uses Signalsmith Stretch (https://signalsmith-audio.co.uk/code/stretch/), installed as the `signalsmith-stretch` package, MIT-licensed (Copyright (c) Geraint Luff / Signalsmith Audio Ltd.). It's served as the package ships it, not copied here.

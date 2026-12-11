@@ -14,6 +14,8 @@ const SHORTCUTS: [string, string][] = [
   ["L", "Loop 4 beats"],
   [", .", "Halve or double the loop"],
   ["⇧ L", "Loop by hand"],
+  ["− =", "Down or up a semitone"],
+  ["K", "Keep pitch when changing speed"],
   ["E", "Effects mode"],
   ["Q W R T Y U", "Filter, echo, gate, crush, pump, reverb"],
   ["P", "Turn the device on or off"],
