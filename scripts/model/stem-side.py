@@ -45,8 +45,19 @@ sys.path.insert(0, str(Path(__file__).parent))
 from glb import GLB  # noqa: E402
 from meshcut import Mesh, angle, boundary_edges, cut_stretch, stitch_stretch, wrap  # noqa: E402
 
-# Open edges on the outside of STEM's own model (in its USB-C opening).
-STEM_OPEN_EDGES = 4
+# STEM's port pad is an insert in a recess, with a narrow gap about 0.08 deep
+# all round it that reads as a ragged, folded edge. Outside the two holes
+# (centre angle, height, half sizes, superellipse power) nothing on the pad
+# sinks past its floor.
+PORT_HOLES = [(215.5, 0.01, 6.0, 0.10, 2), (232.5, 0.01, 10.0, 0.10, 4)]
+PORT_PAD_DEPTH = 0.006
+# How far the middle point of a slit may sit off the edge across from it.
+SLIT_WIDTH = 0.002
+# The app bumps the shell with its colour map, which is plain but for the
+# underside's printed text. Every new point takes one plain spot of it: UVs
+# borrowed from nearby points made triangles that spanned the text, which
+# showed as fine dark lines.
+PLAIN_UV = (0.25, 0.25)
 # This model's equator, and STEM's, in model space.
 EQUATOR = 0.157
 STEM_EQUATOR = 0.003
@@ -99,6 +110,17 @@ def wall_fit(deg, h, r, mid, degree=(4, 6)):
     return lambda deg, h: terms(wrap(deg - mid) / 90, h) @ coef
 
 
+def insert_gap(deg, h, relief):
+    """Points down the gap round STEM's port insert: on the port pad, sunk past
+    its floor, and outside both holes (a circle and a stadium, by superellipse)."""
+    lo, hi, half = OUTLINES[-1]
+    on_pad = (np.abs(wrap(deg - (lo + hi) / 2)) <= (hi - lo) / 2) & (np.abs(h) <= half)
+    in_hole = np.zeros_like(on_pad)
+    for mid, height, da, dh, power in PORT_HOLES:
+        in_hole |= (np.abs(wrap(deg - mid)) / da) ** power + (np.abs(h - height) / dh) ** power <= 1
+    return on_pad & ~in_hole & (relief > PORT_PAD_DEPTH)
+
+
 def smooth_shallow(relief, tris):
     """Average each shallow point's relief with its neighbours', a few times."""
     edges = np.concatenate([tris[:, [0, 1]], tris[:, [1, 2]], tris[:, [2, 0]]])
@@ -121,9 +143,49 @@ def vertex_normals(pos, tris):
     return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
 
 
+def close_slits(mesh, port_tris):
+    """Close the slits STEM's port insert leaves where it meets its recess: two
+    open edges a-b, b-c in a row on the outside, with b about on the line a-c.
+    A triangle a, c, b lies over each. Returns how many it closed."""
+    pos = mesh.pos + [tuple(p) for sp_new, _ in port_tris for p in sp_new]
+    tris = list(mesh.tris)
+    offset = len(mesh.pos)
+    for sp_new, t in port_tris:
+        tris += [tuple(x + offset) for x in t]
+        offset += len(sp_new)
+    key = {}
+    ids = [key.setdefault(tuple(np.round(p, 7)), len(key)) for p in pos]
+    count = {}
+    for tri in tris:
+        for k in range(3):
+            e = (ids[tri[k]], ids[tri[(k + 1) % 3]])
+            count[min(e), max(e)] = count.get((min(e), max(e)), 0) + 1
+    after = {}
+    for tri in mesh.tris:
+        for k in range(3):
+            a, b = tri[k], tri[(k + 1) % 3]
+            if count[min(ids[a], ids[b]), max(ids[a], ids[b])] == 1:
+                m = (np.array(pos[a]) + np.array(pos[b])) / 2
+                if np.hypot(m[0], m[2]) > 0.8 and abs(m[1] - EQUATOR) < BAND[1] - EQUATOR:
+                    after[ids[a]] = (a, b)
+    closed = 0
+    for a, b in list(after.values()):
+        if ids[b] not in after:
+            continue
+        c = after[ids[b]][1]
+        pa, pb, pc = (np.array(pos[i]) for i in (a, b, c))
+        along = np.clip(np.dot(pb - pa, pc - pa) / np.dot(pc - pa, pc - pa), 0, 1)
+        if np.linalg.norm(pa + along * (pc - pa) - pb) > SLIT_WIDTH:
+            continue
+        mesh.tris.append((a, c, b))
+        closed += 1
+    return closed
+
+
 def gaps(tris, pos):
     """Open edges on the outside of the replaced stretches, with coincident
-    points as one: (those along the seams, all of them)."""
+    points as one: (those along the seams, those off the port pad). The port
+    pad has some where the gap's folds were dropped, under the layers kept."""
     key_of = {}
     ids = [key_of.setdefault(tuple(np.round(p, 7)), len(key_of)) for p in pos]
     first = {}
@@ -148,7 +210,9 @@ def gaps(tris, pos):
             inside = abs(wrap(d - mid)) <= half + 1e-3 and BAND[0] - 1e-5 <= y <= BAND[1] + 1e-5
             on_h = min(abs(y - BAND[0]), abs(y - BAND[1])) < 1e-5
             on_v = min(abs(wrap(d - lo)), abs(wrap(d - hi))) < 1e-3
-            everywhere += inside
+            plo, phi, phalf = OUTLINES[-1]
+            on_pad = abs(wrap(d - (plo + phi) / 2)) <= (phi - plo) / 2 and abs(y - EQUATOR) <= phalf
+            everywhere += inside and not on_pad
             seams += inside and (on_h or on_v)
     return seams, everywhere
 
@@ -201,8 +265,7 @@ def main(src, stem_src, dst):
     for name, (lo, hi) in STRETCHES.items():
         mid = (lo + hi) / 2
         inside = cut_stretch(mesh, lo, hi, BAND, margin=15)
-        removed = sorted({i for t in np.flatnonzero(inside) for i in mesh.tris[t]})
-
+        
         # STEM's surface over the same stretch, cut along the same lines.
         stem = Mesh(SP, np.zeros_like(SP), np.zeros((len(SP), 2)), s_body)
         keep = cut_stretch(stem, lo, hi, BAND, margin=15)
@@ -213,24 +276,32 @@ def main(src, stem_src, dst):
         w = outline_weight(d, h)
         near = (np.abs(wrap(d - mid)) < (hi - lo) / 2 + 10) & (np.abs(h) < 0.25) & (r > 0.75)
         their_wall = wall_fit(d[near & (w == 0)], h[near & (w == 0)], r[near & (w == 0)], mid)
-        relief = smooth_shallow(their_wall(d, h) - r, piece)  # how far in from STEM's wall
+        relief = their_wall(d, h) - r  # how far in from STEM's wall
+        gap = insert_gap(d, h, relief)
+        relief = np.where(gap, PORT_PAD_DEPTH, relief)
+        relief = smooth_shallow(relief, piece)
         r_new = our_wall(y) - relief * w
         sp_new = from_polar(r_new, d, y)
+        # Flattened, the gap's walls fold back over the pad: drop the layer
+        # that now faces in, which the app would show as a hole.
+        tn = np.cross(sp_new[piece[:, 1]] - sp_new[piece[:, 0]], sp_new[piece[:, 2]] - sp_new[piece[:, 0]])
+        out = sp_new[piece].mean(1) * [1, 0, 1]
+        folded = gap[piece].any(1) & ((tn * out).sum(1) < 0)
+        piece = piece[~folded]
 
         # Holes' insides that belong to this stretch.
         pc = sp_new[s_port].mean(1)
         mine = (np.abs(wrap(angle(pc) - mid)) < (hi - lo) / 2) & (np.abs(pc[:, 1] - EQUATOR) < 0.2)
+        # Not the bits of STEM's port part that sit in the gap round its insert.
+        pcd, pch = angle(pc), pc[:, 1] - EQUATOR
+        mine &= ~insert_gap(pcd, pch, np.full(len(pc), np.inf))
         port_tris.append((sp_new, s_port[mine]))
 
-        # Texture coordinates: the nearest removed vertex's (the side's map is plain).
-        rp = np.array([mesh.pos[i] for i in removed])
-        ruv = np.array([mesh.uv[i] for i in removed])
         pv = np.unique(piece)
-        nearest = np.array([np.argmin(((rp - sp_new[v]) ** 2).sum(1)) for v in pv])
         nrm = vertex_normals(sp_new, piece)
         new_index = {}
-        for v, k in zip(pv, nearest):
-            new_index[v] = mesh.add(sp_new[v], nrm[v], ruv[k])
+        for v in pv:
+            new_index[v] = mesh.add(sp_new[v], nrm[v], PLAIN_UV)
         mesh.tris = [t for t, ins in zip(mesh.tris, inside) if not ins] + [
             tuple(new_index[v] for v in t) for t in piece
         ]
@@ -244,7 +315,8 @@ def main(src, stem_src, dst):
     # The shell alone now has open edges where it meets the holes' insides,
     # and STEM's mesh has a few edges shared by three triangles, so the
     # shell's own counts change. With the insides, the outside must be closed
-    # but for STEM's own 4 open edges, in its USB-C opening.
+    # but on the port pad, where the gap's folds were dropped.
+    slits = close_slits(mesh, port_tris)
     allpos = mesh.pos + [tuple(p) for sp_new, _ in port_tris for p in sp_new]
     offset, alltris = len(mesh.pos), list(mesh.tris)
     for sp_new, tris in port_tris:
@@ -253,8 +325,8 @@ def main(src, stem_src, dst):
     cracks, outside = gaps(alltris, allpos)
     open_after = boundary_edges(mesh.tris, mesh.pos)
     print(f"open edges {open_before[0]} -> {open_after[0]}, non-manifold {open_before[1]} -> {open_after[1]}")
-    print(f"open edges on the outside: {outside}, along the seams: {cracks}")
-    if cracks or outside > STEM_OPEN_EDGES:
+    print(f"open edges on the outside, off the port pad: {outside}, along the seams: {cracks}; slits closed: {slits}")
+    if cracks or outside:
         raise SystemExit("the graft left gaps in the shell")
 
     faces = np.array(mesh.tris)

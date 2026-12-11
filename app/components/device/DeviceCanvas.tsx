@@ -599,10 +599,12 @@ function GroundShadow() {
       <ContactShadows
         position={[0, -HALF_H - 0.015, 0]}
         opacity={0.25}
-        scale={3.5}
-        blur={3}
+        // Wide enough that the blur fades out before the plane's square
+        // edges; blur and resolution scale with it to keep the same softness.
+        scale={5.5}
+        blur={1.9}
         far={1.2}
-        resolution={512}
+        resolution={800}
         color="#8a7e6e"
       />
     </group>
