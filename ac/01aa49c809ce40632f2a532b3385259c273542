@@ -1,0 +1,59 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_5ee9f1b835c420 44-49
+THIRD_PARTY_NOTICES.md
+  s_9f2a4b8e4339d6::t_65ac1d493bee16 36-39
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_feb8a85ab6893a 10,26,110,561
+app/components/device/MasterVolume.tsx
+  s_9f2a4b8e4339d6::t_a5823d7509db42 9-16,98-174
+app/components/transport/KeyboardShortcuts.tsx
+  s_9f2a4b8e4339d6::t_e000cd94d4280c 17-18
+app/hooks/useKeyboardShortcuts.ts
+  s_9f2a4b8e4339d6::t_906aa270536b54 5,117-130
+app/hooks/usePitch.ts
+  s_9f2a4b8e4339d6::t_c4cdd690bf1058 1-30
+app/lib/audio/engine.ts
+  s_9f2a4b8e4339d6::t_ec54583010673c 5-6,107-113,165-166,277,280,732-733,832-857,889,959
+app/lib/audio/shifter.ts
+  s_9f2a4b8e4339d6::t_90d5824131a4ce 1-91
+app/lib/key.test.ts
+  s_9f2a4b8e4339d6::t_a7a92bdc0f0f66 1-28
+app/lib/key.ts
+  s_9f2a4b8e4339d6::t_74021361a89400 1-42
+app/lib/pitch.ts
+  s_9f2a4b8e4339d6::t_e73a15de51c1f2 1-51
+app/lib/store.ts
+  s_9f2a4b8e4339d6::t_e1212548e949f4 4,64-69,115-117,150-152,190-192,204
+app/types/signalsmith-stretch.d.ts
+  s_9f2a4b8e4339d6::t_e2e698846cf6bf 1-20
+package.json
+  s_4e774987a25281::t_a11de41addbf82 30
+pnpm-lock.yaml
+  s_4e774987a25281::t_9590dbf80d22d6 35-37,2045-2047,4009-4010
+tests/e2e/pitch.spec.ts
+  s_9f2a4b8e4339d6::t_613ca8c78970b3 1-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ac01aa49c809ce40632f2a532b3385259c273542",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "unknown"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
