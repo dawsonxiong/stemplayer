@@ -9,7 +9,9 @@ import { usePlayerStore } from "~/lib/store";
  *  about the same loudness (-14 LUFS, the analysis's gain). */
 export function useSongAnalysis(audioEngine: AudioEngine | null) {
   const taskId = usePlayerStore((s) => s.taskId);
-  const ready = usePlayerStore((s) => s.status === "ready");
+  // Not while it plays from the live stream: its job isn't finished, so
+  // there's no analysis to ask for yet. It is once the files take over.
+  const ready = usePlayerStore((s) => s.status === "ready" && !s.live);
   const analysis = usePlayerStore((s) => s.analysis);
 
   // The old "As released" choice is gone; forget it.
