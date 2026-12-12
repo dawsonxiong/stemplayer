@@ -13,7 +13,7 @@ export function ColorPicker() {
   return (
     <div role="group" aria-label="Device color" className="flex items-center gap-3">
       <span className="text-caption text-ink-muted">{DEVICE_COLORS[deviceColor].label}</span>
-      <div className="flex gap-2">
+      <div className="flex gap-2 pointer-coarse:gap-4">
         {COLORS.map(([name, { label, swatch }]) => {
           const selected = deviceColor === name;
           return (
@@ -25,7 +25,7 @@ export function ColorPicker() {
               onClick={() => setDeviceColor(name)}
               // A ring for the selected swatch; focus-visible draws its own
               // outline, so none is set here.
-              className={`h-5 w-5 rounded-full ${selected ? "ring-1 ring-ink ring-offset-2 ring-offset-page" : "inset-ring inset-ring-line-strong"}`}
+              className={`touch-target h-5 w-5 rounded-full ${selected ? "ring-1 ring-ink ring-offset-2 ring-offset-page" : "inset-ring inset-ring-line-strong"}`}
               style={{ backgroundColor: swatch }}
             />
           );

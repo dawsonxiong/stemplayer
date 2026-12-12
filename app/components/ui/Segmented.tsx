@@ -35,7 +35,7 @@ export function Segmented<T extends string | number>({
               if (e.detail > 0) e.currentTarget.blur();
             }}
             // Keyboard focus is a fill, not the page's magenta ring.
-            className={`flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors focus-visible:bg-well focus-visible:outline-none ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+            className={`touch-target flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors focus-visible:bg-well focus-visible:outline-none ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
           >
             {format(option)}
           </button>

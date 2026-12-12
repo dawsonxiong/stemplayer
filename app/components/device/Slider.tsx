@@ -106,7 +106,7 @@ export function Slider({ stemName, audioEngine }: SliderProps) {
             : `${Math.round(volume * 100)}%${silenced ? ", silent while another stem plays alone" : ""}`
         }
         aria-disabled={!isOn}
-        className="flex cursor-pointer flex-col-reverse items-center gap-1.5 rounded-full bg-well px-1.5 py-2 select-none"
+        className="touch-target flex cursor-pointer flex-col-reverse items-center gap-1.5 rounded-full bg-well px-1.5 py-2 select-none"
         style={{
           touchAction: "none",
           pointerEvents: isOn ? "auto" : "none",
@@ -145,7 +145,7 @@ export function Slider({ stemName, audioEngine }: SliderProps) {
         aria-pressed={isIsolated}
         aria-label={`Isolate ${stem.label.toLowerCase()}`}
         title={`Isolate ${stem.label.toLowerCase()}`}
-        className={`rounded-full px-2 py-0.5 text-micro uppercase transition-colors ${
+        className={`touch-target rounded-full px-2 py-0.5 text-micro uppercase transition-colors ${
           isIsolated
             ? "bg-cyan-ink text-page"
             : level > 0.02

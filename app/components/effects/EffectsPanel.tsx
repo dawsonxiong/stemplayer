@@ -45,7 +45,7 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
         aria-checked={effectsMode}
         // The controls only exist in effects mode.
         aria-controls={effectsMode ? panelId : undefined}
-        className="group flex items-center gap-2.5 py-1.5 text-body text-ink"
+        className="group touch-target flex items-center gap-2.5 py-1.5 text-body text-ink"
       >
         <svg
           width="14"

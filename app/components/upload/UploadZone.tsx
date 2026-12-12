@@ -273,7 +273,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
                 spellCheck={false}
                 value={link}
                 onChange={(e) => stageLink(e.target.value)}
-                placeholder={isDragOver ? "Drop to choose it" : "Paste a song link"}
+                placeholder={isDragOver ? "Drop to choose it" : "Paste a link"}
                 aria-label="Song link from YouTube, SoundCloud, Spotify or Apple Music"
                 aria-describedby={error ? errorId : undefined}
                 className="min-w-0 flex-1 bg-transparent py-3 pr-4 pl-3.5 text-body text-ink placeholder:text-ink-muted"
