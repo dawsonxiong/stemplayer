@@ -2,9 +2,10 @@
 
 STEM's holes are hand-shaped and coarse. Round each group of holes (the
 grille, the ports) the shell is cut along a rectangle and rebuilt as a plate:
-a fresh triangulation with each hole's outline in it. Away from the holes
-the plate keeps the surface it replaces; near them it follows a smooth fit
-of the pad round them. Each hole then gets a rounded lip in the shell's own
+a fresh triangulation with each hole's outline in it. Its surface is the
+device's wall with a pad or pocket (Pad, Recess) sunk into it, or else a
+smooth fit of the surface it replaces near the holes, turning into that
+surface at its edge. Each hole then gets a rounded lip in the shell's own
 material and an inside of its own: a plain dark tube with a flat back, or a
 headphone jack or USB-C socket (see insides). Holes go straight into the
 device, along the radius.
@@ -87,6 +88,34 @@ class Recess:
 
     def depth_at(self, uv, mid):
         return self.depth * smoothstep(-self.outside(uv, mid) / self.wall)
+
+    def fine(self, uv, mid):
+        """Where the plate needs its fine spacing: on the pocket's wall."""
+        out = self.outside(uv, mid)
+        return (out > -self.wall - 2 * SPACING) & (out < 2 * SPACING)
+
+
+class Pad(Recess):
+    """A sunk stadium floor ringed by a ridge at the wall's height, with a
+    groove round that: centre angle and height, half width and height at
+    the ridge's crest, the floor's depth and the width of its slope up to
+    the crest, and the groove's depth, distance out from the crest and half
+    width."""
+
+    def __init__(self, deg, y, half_u, half_v, depth, wall, groove, groove_at, groove_half):
+        super().__init__(deg, y, half_u, half_v, half_v, depth, wall)
+        self.groove, self.groove_at, self.groove_half = groove, groove_at, groove_half
+
+    def depth_at(self, uv, mid):
+        d = self.outside(uv, mid)
+        x = np.clip((d - self.groove_at) / self.groove_half, -1, 1)
+        return np.where(d <= 0, self.depth * smoothstep(-d / self.wall), self.groove * (1 + np.cos(np.pi * x)) / 2)
+
+    def fine(self, uv, mid):
+        """Where the plate needs its fine spacing: the floor's slope, the
+        ridge and the groove."""
+        out = self.outside(uv, mid)
+        return (out > -self.wall - 2 * SPACING) & (out < self.groove_at + self.groove_half + 2 * SPACING)
 
 
 def flatten(p, mid):
@@ -312,8 +341,7 @@ def plate(mesh, name, lo, hi, band, holes, plain_uv, wall=None, recess=None):
         near = np.min([h.distance(q, mid) - h.lip for h in holes], 0) < FINE_NEAR
         near |= np.minimum.reduce([q[:, 0] - u0, u1 - q[:, 0], q[:, 1] - v0, v1 - q[:, 1]]) < EDGE_BLEND + SPACING
         if recess is not None:
-            out = recess.outside(q, mid)
-            near |= (out > -recess.wall - 2 * SPACING) & (out < 2 * SPACING)
+            near |= recess.fine(q, mid)
         return near
 
     fine, rough = grid(SPACING), grid(coarse)
