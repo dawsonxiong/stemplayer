@@ -14,7 +14,7 @@ test.beforeEach(async ({ page, context }) => {
   await page.goto(`/?t=${TASK_ID}`);
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 30_000 });
   // The beat grid has arrived.
-  await expect(page.getByText(/ · 120 BPM$/)).toBeVisible();
+  await expect(page.getByText(/ · 120 BPM/)).toBeVisible();
 });
 
 test("L loops 4 beats, and , and . halve and double it", async ({ page }) => {
@@ -71,25 +71,17 @@ test("Shift+arrows jump a bar", async ({ page }) => {
 });
 
 test("5–8 set the mix presets", async ({ page }) => {
-  const mix = page.getByRole("group", { name: "Mix" });
   const vocals = page.getByRole("slider", { name: "Vocals", exact: true });
   const drums = page.getByRole("slider", { name: "Drums", exact: true });
-  await expect(mix.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
 
   await page.keyboard.press("6");
   await expect(vocals).toHaveAttribute("aria-valuenow", "0");
-  await expect(mix.getByRole("button", { name: "Karaoke" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(drums).toHaveAttribute("aria-valuenow", "100");
 
   await page.keyboard.press("7");
   await expect(vocals).toHaveAttribute("aria-valuenow", "100");
   await expect(drums).toHaveAttribute("aria-valuenow", "0");
 
-  await mix.getByRole("button", { name: "All" }).click();
+  await page.keyboard.press("5");
   await expect(drums).toHaveAttribute("aria-valuenow", "100");
-  // A mix of its own lights none. (Vocals off would be karaoke.)
-  await page.keyboard.press("2");
-  await expect(mix.getByRole("button", { pressed: true })).toHaveCount(0);
 });

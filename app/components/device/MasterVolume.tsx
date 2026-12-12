@@ -3,7 +3,6 @@ import type { AudioEngine } from "~/lib/audio/engine";
 import { usePlayerStore } from "~/lib/store";
 import { ControlRow, SliderRow } from "~/components/ui/ControlRow";
 import { Segmented } from "~/components/ui/Segmented";
-import { MIX_PRESET_NAMES, applyMixPreset, currentMixPreset } from "~/lib/mix";
 import { LOOP_BEATS } from "~/lib/beats";
 import { setLoopLength } from "~/lib/loop";
 import { ALL_KEYS, camelot, keyId, parseKeyId, shortName, transposeKey } from "~/lib/key";
@@ -43,7 +42,7 @@ export function MasterVolume({ audioEngine }: MasterVolumeProps) {
   );
 }
 
-const LOUDNESS = ["Match", "As mixed"] as const;
+const LOUDNESS = ["Same for every song", "As released"] as const;
 
 /** Every song at about the same loudness (-14 LUFS, from its analysis), or
  *  as loud as it was mastered. */
@@ -54,24 +53,8 @@ export function LoudnessControl() {
       <Segmented
         label="Loudness"
         options={LOUDNESS}
-        value={matchLoudness ? "Match" : "As mixed"}
-        onChange={(v) => usePlayerStore.getState().setMatchLoudness(v === "Match")}
-      />
-    </ControlRow>
-  );
-}
-
-/** All, Karaoke, Acapella, Rhythm: the stem levels a tap (or 5–8) away.
- *  None is lit once the mix is anything else. */
-export function MixPresets({ audioEngine }: MasterVolumeProps) {
-  const preset = usePlayerStore((s) => currentMixPreset(s.volumes, s.isolated));
-  return (
-    <ControlRow label="Mix">
-      <Segmented
-        label="Mix"
-        options={MIX_PRESET_NAMES}
-        value={preset}
-        onChange={(name) => applyMixPreset(audioEngine, name)}
+        value={matchLoudness ? LOUDNESS[0] : LOUDNESS[1]}
+        onChange={(v) => usePlayerStore.getState().setMatchLoudness(v === LOUDNESS[0])}
       />
     </ControlRow>
   );
@@ -84,7 +67,7 @@ export function LoopLength({ audioEngine }: MasterVolumeProps) {
   const length = usePlayerStore((s) => s.beatLoop?.length ?? null);
   if (!hasGrid) return null;
   return (
-    <ControlRow label="Loop">
+    <ControlRow label="Loop beats">
       <Segmented
         label="Loop beats"
         options={LOOP_BEATS}

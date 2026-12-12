@@ -6,16 +6,23 @@ import { usePlayerStore } from "./store";
 const STEM_NAMES = Object.keys(STEMS) as StemName[];
 
 /** E, or the Effects switch: the grooves set effects, or levels again.
- *  Effects already set keep playing either way. */
-export function toggleEffects(_audioEngine?: AudioEngine | null) {
+ *  Effects play only while it's on; their steps are kept for next time. */
+export function toggleEffects(audioEngine?: AudioEngine | null) {
   usePlayerStore.getState().toggleEffectsMode();
+  sendFx(audioEngine ?? null);
 }
 
 /** Picks the effect the grooves set, and goes into effects mode for it. */
-export function selectFx(fx: FxName) {
+export function selectFx(fx: FxName, audioEngine?: AudioEngine | null) {
   const store = usePlayerStore.getState();
   store.setFxTarget(fx);
-  if (!store.effectsMode) store.toggleEffectsMode();
+  if (!store.effectsMode) toggleEffects(audioEngine);
+}
+
+/** The engine plays the stored steps in effects mode, and none outside it. */
+function sendFx(audioEngine: AudioEngine | null) {
+  const { effectsMode, fx } = usePlayerStore.getState();
+  for (const stem of STEM_NAMES) audioEngine?.setStemFx(stem, effectsMode ? fx[stem] : NO_FX);
 }
 
 /** Sets one stem's step of the selected effect. */

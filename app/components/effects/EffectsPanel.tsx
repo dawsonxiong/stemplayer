@@ -61,15 +61,9 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
           <path d="M8 17.5h8a4 4 0 0 0 0-8H8a4 4 0 0 1 0-8h8" />
         </svg>
         Effects
-        {/* Effects set outside effects mode keep playing: say so. */}
-        {!effectsMode && active > 0 && (
-          <span className="ml-auto text-caption text-ink-muted">
-            {active === 1 ? "1 stem" : `${active} stems`}
-          </span>
-        )}
         <span
           aria-hidden="true"
-          className={`${!effectsMode && active > 0 ? "" : "ml-auto"} flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors ${effectsMode ? "bg-ink" : "bg-well group-hover:bg-line-strong"}`}
+          className={`ml-auto flex h-[18px] w-8 items-center rounded-full p-0.5 transition-colors ${effectsMode ? "bg-ink" : "bg-well group-hover:bg-line-strong"}`}
         >
           <span
             className={`size-3.5 rounded-full bg-page transition-transform duration-200 ${effectsMode ? "translate-x-3.5" : ""}`}

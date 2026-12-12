@@ -7,12 +7,10 @@ test.beforeEach(async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 30_000 });
 });
 
-test("shows the tempo and counts bars and beats while playing", async ({ page }) => {
-  const beat = page.getByText(/ · 120 BPM$/);
-  await expect(beat).toBeVisible();
-  await page.getByRole("button", { name: "Play" }).click();
-  // Bar 2 starts at 2 s: four beats of the fixture's 120 BPM.
-  await expect(beat).toHaveText(/^[2-9]\.[1-4] · 120 BPM$/, { timeout: 10_000 });
+test("shows the tempo and key beside the song's length", async ({ page }) => {
+  await expect(page.getByText(/^0:10 · .* · 120 BPM · A major$/)).toBeVisible();
+  // Not crowding the transport bar.
+  await expect(page.locator(".rounded-panel").getByText(/BPM/)).toHaveCount(0);
 });
 
 test("draws the song's overview in the scrubber", async ({ page }) => {
@@ -23,13 +21,13 @@ test("draws the song's overview in the scrubber", async ({ page }) => {
 
 test("matches loudness by default, and remembers turning it off", async ({ page }) => {
   const group = page.getByRole("group", { name: "Loudness" });
-  await expect(group.getByRole("button", { name: "Match" })).toHaveAttribute(
+  await expect(group.getByRole("button", { name: "Same for every song" })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await group.getByRole("button", { name: "As mixed" }).click();
+  await group.getByRole("button", { name: "As released" }).click();
   await page.reload();
   await expect(
-    page.getByRole("group", { name: "Loudness" }).getByRole("button", { name: "As mixed" }),
+    page.getByRole("group", { name: "Loudness" }).getByRole("button", { name: "As released" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
