@@ -203,7 +203,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
       />
       <div className="flex w-full items-stretch gap-2">
         <div
-          className={`link-field flex min-w-0 flex-1 items-center rounded-full border transition-colors ${isDragOver ? "border-cyan-ink" : "border-line-strong focus-within:border-ink-muted"}`}
+          className={`link-field flex min-w-0 flex-1 items-center rounded-full border transition-colors ${isDragOver ? "border-cyan-ink" : "border-line-strong focus-within:border-ink"}`}
         >
           {file ? (
             <>
