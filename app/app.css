@@ -68,8 +68,7 @@
 
   /* The device's own LED ramp runs cyan at the hub to magenta at the rim.
      The raw values only glow; the -ink shades are dark enough for strokes,
-     fills and focus rings on the cream page. Cyan ink means "on", magenta
-     ink means focus or an error. */
+     fills on the cream page. Cyan ink means "on", magenta ink an error. */
   --color-led-cyan: #4cc2db;
   --color-led-magenta: #da66d6;
   --color-cyan-ink: #1c6f80;
@@ -303,17 +302,12 @@ label,
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-magenta-ink);
+  outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
 
-/* The song link field: the ring goes round the whole pill rather than the
-   bare input inside it, and sits on the pill's own border, covering it, so
-   the two don't show as a double outline. */
-.link-field:has(input:focus-visible) {
-  outline: 2px solid var(--color-magenta-ink);
-  outline-offset: -1px;
-}
+/* The song link field shows focus by its border darkening and the caret,
+   with no ring. */
 .link-field input:focus-visible {
   outline: none;
 }
