@@ -46,7 +46,7 @@ export function RecordButton({ audioEngine }: RecordButtonProps) {
       type="button"
       onClick={toggle}
       disabled={!isOn && !isRecording}
-      className={`btn-icon ${isRecording ? "w-auto gap-1.5 border-record px-3" : ""}`}
+      className={`btn-icon btn-icon-sm ${isRecording ? "w-auto gap-1.5 border-record px-2.5" : ""}`}
       // A steady name with a pressed state, plus the time shown on the button
       // so what's heard matches what's seen: "Record mix, 0:12, pressed".
       aria-label={isRecording ? `Record mix, ${elapsed}` : "Record mix"}
