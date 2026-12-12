@@ -28,14 +28,16 @@ Relief shallower than 0.015 is smoothed a little, which takes out the scan's
 ragged edges round the pads without blurring the holes.
 
 STEM's holes are hand-shaped: out of round by up to 8%, and coarse. So the
-grille and the port pad are rebuilt as exact shapes (scripts/model/holes.py)
-where they sit: a plate of the surface round them, with each hole a circle
-or a slot with a rounded lip. The grille's holes are dark tubes, in a new
+grille's pad and the port pad are rebuilt as exact shapes
+(scripts/model/holes.py) where they sit, out to plain wall: each hole a
+circle or a slot with a rounded lip, in a pad set into this model's wall.
+The grille's pad is measured off STEM's: a sunk stadium floor, a ridge
+round it and a groove round that, with neither STEM's scan roughness nor a
+seam on it. The grille's holes are dark tubes, in a new
 matte primitive, Port; the jack steps in at a metal ring to a narrower
 bore, and the USB-C socket has a metal sleeve round a tongue with gold
 contacts, in the model's own Black metal and Gold. STEM's port pad is an
-insert with a ragged gap round it; here it is one clean pocket in this
-model's wall. The parts the old shallow holes had behind them would cut
+insert with a ragged gap round it; here it is one clean pocket. The parts the old shallow holes had behind them would cut
 through the new deep ones, so they are dropped from the mesh: the speaker
 cloth and the old USB-C connector, whose shape doesn't fit the new opening.
 
@@ -51,7 +53,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
 from glb import GLB  # noqa: E402
-from holes import Hole, Recess, plate  # noqa: E402
+from holes import Hole, Pad, Recess, plate  # noqa: E402
 from meshcut import Mesh, angle, boundary_edges, cut_stretch, stitch_stretch, wrap  # noqa: E402
 
 # How far the middle point of a slit may sit off the edge across from it.
@@ -99,14 +101,18 @@ PORTS = [
     Hole(215.2, EQUATOR + 0.012, 0, 0.064, 0.01, 0.07, "jack"),  # headphone jack
     Hole(232.7, EQUATOR + 0.012, 0.087, 0.043, 0.008, 0.06, "usb-c"),  # USB-C
 ]
+# The grille's pad, measured off STEM's: a floor 4.6 mm down, a ridge at
+# the wall's height round it and a groove 9.5 mm deep outside that. Rebuilt
+# exactly, so neither STEM's scan roughness nor a plate's edge shows on it.
+GRILLE_PAD = Pad(135.1, EQUATOR - 0.002, 0.3003, 0.106, 0.0046, 0.012, 0.0095, 0.023, 0.017)
 # STEM's port pad is an insert in a pocket, with a ragged gap round it; here
 # it is one clean pocket of the same size.
 PORT_POCKET = Recess(226.0, EQUATOR + 0.01, 0.345, 0.135, 0.09, 0.006, 0.012)
 # The rectangles rebuilt round them: (from°, to°, heights, holes, whether
-# the plate is this model's plain wall, a pocket sunk into it). The ports'
-# covers all of STEM's port pad.
+# the plate is this model's plain wall, the pad or pocket sunk into it).
+# Each covers all of STEM's pad, out to plain wall.
 PLATES = {
-    "grille": (117.3, 152.9, (EQUATOR - 0.108, EQUATOR + 0.106), GRILLE, False, None),
+    "grille": (111.5, 160.5, (EQUATOR - 0.18, EQUATOR + 0.18), GRILLE, True, GRILLE_PAD),
     "ports": (201.0, 253.0, (EQUATOR - 0.19, EQUATOR + 0.19), PORTS, True, PORT_POCKET),
 }
 
