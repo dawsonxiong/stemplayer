@@ -20,8 +20,12 @@ export function TransportBar({ audioEngine }: TransportBarProps) {
       <PlayPauseButton audioEngine={audioEngine} />
       <Scrubber audioEngine={audioEngine} />
       <TimeDisplay />
-      <LoopButton audioEngine={audioEngine} />
-      <RecordButton audioEngine={audioEngine} />
+      {/* Side by side with no gap: two small icons, not two wide stops.
+          Their touch areas overlap a little; each still gets 28 px of its own. */}
+      <div className="flex shrink-0 items-center">
+        <LoopButton audioEngine={audioEngine} />
+        <RecordButton audioEngine={audioEngine} />
+      </div>
     </div>
   );
 }

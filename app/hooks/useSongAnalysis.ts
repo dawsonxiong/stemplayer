@@ -4,25 +4,17 @@ import { fetchAnalysis } from "~/lib/analysis";
 import { beatTimes } from "~/lib/beats";
 import { usePlayerStore } from "~/lib/store";
 
-const MATCH_LOUDNESS_KEY = "stemplayer:matchLoudness";
-
-/** Fetches each song's analysis once it's playable, and plays it at the
- *  loudness the analysis suggests while "Match loudness" is on. */
+/** Fetches each song's analysis once it's playable, and plays every song at
+ *  about the same loudness (-14 LUFS, the analysis's gain). */
 export function useSongAnalysis(audioEngine: AudioEngine | null) {
   const taskId = usePlayerStore((s) => s.taskId);
   const ready = usePlayerStore((s) => s.status === "ready");
   const analysis = usePlayerStore((s) => s.analysis);
-  const matchLoudness = usePlayerStore((s) => s.matchLoudness);
 
+  // The old "As released" choice is gone; forget it.
   useEffect(() => {
-    if (localStorage.getItem(MATCH_LOUDNESS_KEY) === "0") {
-      usePlayerStore.getState().setMatchLoudness(false);
-    }
+    localStorage.removeItem("stemplayer:matchLoudness");
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem(MATCH_LOUDNESS_KEY, matchLoudness ? "1" : "0");
-  }, [matchLoudness]);
 
   useEffect(() => {
     if (!taskId || !ready) return;
@@ -46,7 +38,6 @@ export function useSongAnalysis(audioEngine: AudioEngine | null) {
   }, [audioEngine, analysis]);
 
   useEffect(() => {
-    const gain = matchLoudness ? (analysis?.loudness?.gainDb ?? 0) : 0;
-    audioEngine?.setLoudnessGain(gain);
-  }, [audioEngine, analysis, matchLoudness]);
+    audioEngine?.setLoudnessGain(analysis?.loudness?.gainDb ?? 0);
+  }, [audioEngine, analysis]);
 }

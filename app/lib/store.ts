@@ -15,7 +15,7 @@ export type Stage = "upload" | "lookup" | "start" | "fetch" | "separate" | "load
 /** Where the song came from: a file, or a link to one of these sites. */
 export type Source = "file" | Provider;
 
-interface PlayerState {
+export interface PlayerState {
   // Track state
   taskId: string | null;
   trackTitle: string;
@@ -59,8 +59,6 @@ interface PlayerState {
 
   /** The song's beats, key, loudness and overview, once they're known. */
   analysis: Analysis | null;
-  /** Play every song at about the same loudness (its analysis's gain). */
-  matchLoudness: boolean;
   /** Semitones the song is shifted, -6 to 6. */
   transpose: number;
   /** Speed changes keep the pitch rather than moving it like a turntable. */
@@ -111,7 +109,6 @@ interface PlayerState {
   setLoop: (params: Partial<PlayerState["loop"]>) => void;
   setBeatLoop: (beatLoop: BeatLoop | null) => void;
   setAnalysis: (analysis: Analysis | null) => void;
-  setMatchLoudness: (on: boolean) => void;
   setTranspose: (transpose: number) => void;
   setKeepPitch: (keepPitch: boolean) => void;
   setKeyOverride: (keyOverride: Key | null) => void;
@@ -146,7 +143,6 @@ const initialState = {
   fx: { vocals: NO_FX, drums: NO_FX, bass: NO_FX, other: NO_FX } as Record<StemName, FxSteps>,
   fxTarget: "filter" as FxName,
   analysis: null as Analysis | null,
-  matchLoudness: true,
   transpose: 0,
   keepPitch: false,
   keyOverride: null as Key | null,
@@ -186,7 +182,6 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setLoop: (params) => set((s) => ({ loop: { ...s.loop, ...params } })),
   setBeatLoop: (beatLoop) => set({ beatLoop }),
   setAnalysis: (analysis) => set({ analysis }),
-  setMatchLoudness: (matchLoudness) => set({ matchLoudness }),
   setTranspose: (transpose) => set({ transpose }),
   setKeepPitch: (keepPitch) => set({ keepPitch }),
   setKeyOverride: (keyOverride) => set({ keyOverride }),
@@ -194,13 +189,15 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setDeviceColor: (deviceColor) => set({ deviceColor }),
   setMasterVolume: (masterVolume) => set({ masterVolume }),
   setPower: (isOn) => set({ isOn }),
-  // Colourway and output level are user preferences, not track state.
+  // Colourway, output level and effect settings are the person's, not the
+  // song's: they carry over to the next song.
   reset: () =>
     set((s) => ({
       ...initialState,
       deviceColor: s.deviceColor,
       masterVolume: s.masterVolume,
-      matchLoudness: s.matchLoudness,
+      fx: s.fx,
+      fxTarget: s.fxTarget,
       keepPitch: s.keepPitch,
       isOn: s.isOn,
     })),

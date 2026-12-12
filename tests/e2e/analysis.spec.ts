@@ -18,16 +18,3 @@ test("draws the song's overview in the scrubber", async ({ page }) => {
     page.getByRole("slider", { name: "Seek" }).locator("svg path").first(),
   ).toBeVisible();
 });
-
-test("matches loudness by default, and remembers turning it off", async ({ page }) => {
-  const group = page.getByRole("group", { name: "Loudness" });
-  await expect(group.getByRole("button", { name: "Same for every song" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await group.getByRole("button", { name: "As released" }).click();
-  await page.reload();
-  await expect(
-    page.getByRole("group", { name: "Loudness" }).getByRole("button", { name: "As released" }),
-  ).toHaveAttribute("aria-pressed", "true");
-});

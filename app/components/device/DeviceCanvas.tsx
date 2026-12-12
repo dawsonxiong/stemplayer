@@ -902,15 +902,18 @@ function Device({
   // not the canvas) and sets touch-action: none on it.
   const eventSource = useThree((s) => (s.events.connected ?? s.gl.domElement) as HTMLElement);
   const drag = useRef<DragState>(idle());
+  // Whether the touch going on started on the model.
+  const onModel = useRef(false);
 
-  // Vertical swipes over the device scroll the page (.device-touch in
+  // Vertical swipes beside the device scroll the page (.device-touch in
   // app.css overrides OrbitControls' touch-action: none). A touch that lands
-  // on a control cancels that scroll, so grooves still drag in any
-  // direction. Pointer events come before touch events, so handleDown has
-  // already claimed the touch by the time touchstart arrives.
+  // on the model cancels that scroll, so the device turns any way under a
+  // finger and grooves drag in any direction. Pointer events come before
+  // touch events, so handleDown has already seen the touch by the time
+  // touchstart arrives.
   useEffect(() => {
     const claim = (e: TouchEvent) => {
-      if (drag.current.mode !== "none") e.preventDefault();
+      if (onModel.current || drag.current.mode !== "none") e.preventDefault();
     };
     eventSource.addEventListener("touchstart", claim, { passive: false });
     return () => eventSource.removeEventListener("touchstart", claim);
@@ -939,6 +942,7 @@ function Device({
       clearHold();
       releaseRef.current();
       drag.current = idle();
+      onModel.current = false;
       if (controls) controls.enabled = true;
       document.body.style.cursor = "";
     };
@@ -952,6 +956,7 @@ function Device({
   }, [controls]);
 
   const handleDown = (e: ThreeEvent<PointerEvent>) => {
+    if (e.pointerType === "touch") onModel.current = true;
     const zone = zoneAt(e.point);
     if (!zone) return; // not a control — let OrbitControls orbit
     // While powered off only the top button responds, so it can switch back on.

@@ -243,9 +243,10 @@ body {
 
 /* The 3D device fills a phone's width, and OrbitControls sets touch-action:
    none inline on the canvas's wrapper, so a swipe over it could never scroll
-   the page. Vertical swipes scroll instead and horizontal ones still turn the
-   device. !important is the only way past an inline style, and it doesn't
-   depend on when OrbitControls connects. */
+   the page. Vertical swipes scroll here; DeviceCanvas cancels that for a
+   touch that starts on the model itself, which turns it any way instead.
+   !important is the only way past an inline style, and it doesn't depend on
+   when OrbitControls connects. */
 .device-touch div,
 .device-touch canvas {
   touch-action: pan-y !important;

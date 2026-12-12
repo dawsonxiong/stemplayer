@@ -54,9 +54,49 @@ test("effects mode sets each stem's step of the picked effect", async ({ page })
   );
   await page.keyboard.press("e");
   await expect(drums).toHaveAttribute("aria-valuetext", "filter -1");
-  await page.getByRole("button", { name: "Clear all" }).click();
+  await page.getByRole("button", { name: "Clear effects" }).click();
   await expect(drums).toHaveAttribute("aria-valuetext", "filter off");
   // Still playing, with nothing thrown by the worklet.
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("effect steps are kept for the next visit", async ({ page }) => {
+  await page.keyboard.press("w");
+  const vocals = page.getByRole("slider", { name: "Vocals echo" });
+  await vocals.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect(vocals).toHaveAttribute("aria-valuenow", "1");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 30_000 });
+  // Effects mode starts off; turning it on brings back echo and its step.
+  await page.getByRole("switch", { name: "Effects" }).click();
+  await expect(page.getByRole("slider", { name: "Vocals echo" })).toHaveAttribute(
+    "aria-valuenow",
+    "1",
+  );
+});
+
+test("Reset everything puts the mix, effects, speed, key and loop back", async ({ page }) => {
+  const reset = page.getByRole("button", { name: "Reset everything" });
+  await expect(reset).toBeDisabled();
+  await page.getByRole("group", { name: "Speed" }).getByRole("button", { name: "1.25×" }).click();
+  await page.getByRole("button", { name: "Up a semitone" }).click();
+  await page.keyboard.press("q");
+  const drums = page.getByRole("slider", { name: "Drums filter" });
+  await drums.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(reset).toBeEnabled();
+
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await expect(page.getByRole("switch", { name: "Effects" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await expect(
+    page.getByRole("group", { name: "Speed" }).getByRole("button", { name: "1×" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("switch", { name: "Effects" }).click();
+  await expect(drums).toHaveAttribute("aria-valuetext", "filter off");
 });

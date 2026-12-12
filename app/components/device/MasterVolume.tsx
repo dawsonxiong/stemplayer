@@ -42,24 +42,6 @@ export function MasterVolume({ audioEngine }: MasterVolumeProps) {
   );
 }
 
-const LOUDNESS = ["Same for every song", "As released"] as const;
-
-/** Every song at about the same loudness (-14 LUFS, from its analysis), or
- *  as loud as it was mastered. */
-export function LoudnessControl() {
-  const matchLoudness = usePlayerStore((s) => s.matchLoudness);
-  return (
-    <ControlRow label="Loudness">
-      <Segmented
-        label="Loudness"
-        options={LOUDNESS}
-        value={matchLoudness ? LOUDNESS[0] : LOUDNESS[1]}
-        onChange={(v) => usePlayerStore.getState().setMatchLoudness(v === LOUDNESS[0])}
-      />
-    </ControlRow>
-  );
-}
-
 /** A loop of ½ to 32 beats on the song's grid, set or resized from here or
  *  with L , and . — shown once the grid has arrived. */
 export function LoopLength({ audioEngine }: MasterVolumeProps) {

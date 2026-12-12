@@ -106,7 +106,7 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
             onClick={() => clearFx(audioEngine)}
             disabled={active === 0}
           >
-            Clear all
+            Clear effects
           </button>
         </div>
       )}
