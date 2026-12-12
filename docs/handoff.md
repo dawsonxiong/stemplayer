@@ -128,6 +128,9 @@ Measured on an A10 against the job as it ran before: decode, separate, encode, f
 | Demucs, `ParallelMP3` | 2.86 s | 0.28 s | 0.28 s |
 | now: RoFormer vocals + Demucs, `ParallelMP3` | 6.97 s | 0.19 s | 0.94 s |
 
+- **On staging** (2026-12-12, this branch against `main`, each deployed as its own staging app; a 3:33 YouTube song):
+  - a cold container's job spent 6.78 s separating and encoding, against 3.38 s, and neither waited for the warm-up;
+  - cold starts once each kind of machine had its snapshot: 2.7–5.2 s, against 2.0–9.1 s.
 - **Vocals from a Mel-Band RoFormer.**
   - On 12 MUSDB18-HQ songs, median SDR: vocals 9.48 → 12.89, other 6.44 → 7.19, drums 7.70 → 8.10, bass 9.02 → 9.26.
   - It passed the gate for being the default with no toggle: at most 5 s more per job, and first audio within 1.5 s of before.
