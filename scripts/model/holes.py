@@ -5,8 +5,9 @@ grille, the ports) the shell is cut along a rectangle and rebuilt as a plate:
 a fresh triangulation with each hole's outline in it. Away from the holes
 the plate keeps the surface it replaces; near them it follows a smooth fit
 of the pad round them. Each hole then gets a rounded lip in the shell's own
-material, and a straight dark tube with a flat back, which goes into a
-primitive of its own. Holes go straight into the device, along the radius.
+material and an inside of its own: a plain dark tube with a flat back, or a
+headphone jack or USB-C socket (see insides). Holes go straight into the
+device, along the radius.
 
 Positions are worked out on the wall, flattened: u is arc length round the
 axis from the rectangle's middle (at radius ARC_R), v is the height y.
@@ -27,11 +28,13 @@ EDGE_BLEND = 0.012  # in from the plate's edge, where it turns into the old surf
 
 class Hole:
     """centre angle (degrees) and height y, the tube's half length along the
-    wall (0 for a round hole) and radius, the lip's radius, and the depth of
-    the back from the surface."""
+    wall (0 for a round hole) and radius, the lip's radius, the depth of the
+    back from the surface, and what is inside: None (a plain tube), "jack"
+    or "usb-c"."""
 
-    def __init__(self, deg, y, half, radius, lip, depth):
+    def __init__(self, deg, y, half, radius, lip, depth, kind=None):
         self.deg, self.y, self.half, self.radius, self.lip, self.depth = deg, y, half, radius, lip, depth
+        self.kind = kind
 
     def centre(self, mid):
         return np.array([[np.radians(wrap(self.deg - mid)) * ARC_R, self.y]])
@@ -190,11 +193,94 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
+# Inside the ports. A USB-C socket: dark plastic for a short way in, then a
+# metal sleeve round a dark tongue with gold contacts on both faces. A jack:
+# a dark bore that steps in at a metal ring to a narrower one.
+SOCKET_LIP = 0.006  # how far the sleeve or the narrower bore steps in
+SOCKET_SHELF = 0.008  # below the lip, where it steps in
+TONGUE = (0.68, 0.26)  # of the sleeve's inner length and height
+TONGUE_SET = 0.012  # from the step to the tongue's front
+CONTACTS = 12  # a face
+CONTACT_LEN = 0.026  # back from the tongue's front
+JACK_BORE = 0.62  # of the hole's radius
+JACK_DEPTH = 0.11
+
+
+def insides(h, fit, mid):
+    """A hole's inside from its lip down, as two lists of (points, triangles,
+    material): the cavity, closed against the shell, and the fittings in it."""
+
+    def ring(offset, depth):
+        q = h.outline(offset, mid)
+        return place(q, fit(q) - depth, mid)
+
+    def band(a, b):
+        """A strip between two rings, as a part of its own."""
+        n = len(a)
+        i = np.arange(n)
+        return np.vstack([a, b]), np.array(strip(i, i + n))
+
+    def disc(r, depth):
+        """A ring closed with a fan to its middle."""
+        n = len(r)
+        c = r.mean(0, keepdims=True)
+        return np.vstack([r, c]), np.array([(i, (i + 1) % n, n) for i in range(n)])
+
+    if h.kind is None:
+        return [(*band(ring(0, h.lip), ring(0, h.depth)), "Port"), (*disc(ring(0, h.depth), h.depth), "Port")], []
+
+    shelf = h.lip + SOCKET_SHELF
+    tube = (*band(ring(0, h.lip), ring(0, shelf)), "Port")
+    step = band(ring(0, shelf), ring(-SOCKET_LIP, shelf))
+    if h.kind == "jack":
+        bore = h.radius * JACK_BORE - h.radius
+        parts = [
+            (*band(ring(-SOCKET_LIP, shelf), ring(bore, shelf)), "Black metal"),
+            (*step, "Port"),
+            (*band(ring(bore, shelf), ring(bore, JACK_DEPTH)), "Port"),
+            (*disc(ring(bore, JACK_DEPTH), JACK_DEPTH), "Port"),
+        ]
+        return [tube] + parts, []
+
+    sleeve = band(ring(-SOCKET_LIP, shelf), ring(-SOCKET_LIP, h.depth))
+    cavity = [tube, (*step, "Port"), (*sleeve, "Black metal"), (*disc(ring(-SOCKET_LIP, h.depth), h.depth), "Port")]
+
+    # The tongue: a rounded slab across the middle of the sleeve.
+    c = h.centre(mid)[0]
+    r0 = float(fit(h.centre(mid))[0])
+    half_u = (h.half + h.radius - SOCKET_LIP) * TONGUE[0]
+    half_v = (h.radius - SOCKET_LIP) * TONGUE[1]
+    front, back = shelf + TONGUE_SET, h.depth
+    corner = half_v * 0.9
+    outline = []
+    for cu, cv, a0 in ((half_u - corner, half_v - corner, 0), (-half_u + corner, half_v - corner, 90),
+                       (-half_u + corner, -half_v + corner, 180), (half_u - corner, -half_v + corner, 270)):
+        for a in np.radians(a0 + np.linspace(0, 90, 7)):
+            outline.append((c[0] + cu + corner * np.cos(a), c[1] + cv + corner * np.sin(a)))
+    outline = np.array(outline)
+    face = place(outline, np.full(len(outline), r0 - front), mid)
+    rear = place(outline, np.full(len(outline), r0 - back), mid)
+    parts = [(*disc(face, front), "Port"), (*band(face, rear), "Port")]
+
+    # Contacts: thin gold strips just proud of each face, running back from the front.
+    pitch = 2 * half_u * 0.86 / CONTACTS
+    for side in (1, -1):
+        v = c[1] + side * (half_v + 0.0004)
+        for k in range(CONTACTS):
+            u = c[0] - half_u * 0.86 + pitch * (k + 0.5)
+            w = pitch * 0.3
+            quad = np.array([[u - w, v], [u + w, v], [u + w, v], [u - w, v]])
+            radii = np.array([r0 - front - 0.002, r0 - front - 0.002, r0 - front - CONTACT_LEN, r0 - front - CONTACT_LEN])
+            parts.append((place(quad, radii, mid), np.array([(0, 1, 2), (0, 2, 3)]), "Gold"))
+    return cavity, parts
+
+
 def plate(mesh, name, lo, hi, band, holes, plain_uv, wall=None, recess=None):
     """Rebuild the shell between angles lo..hi and heights band as a plate
     with these holes in it. Its pad is a smooth fit of the surface it replaces,
     or given wall (a radius by height), the device's own wall; a Recess
-    sinks part of it. Returns the dark parts, as (points, triangles)."""
+    sinks part of it. Returns the holes' cavities, closed against the shell,
+    and the fittings in them, each a list of (points, triangles, material)."""
     mid = (lo + hi) / 2
     inside = cut_stretch(mesh, lo, hi, band, margin=15)
     tris = np.array(mesh.tris)
@@ -286,7 +372,7 @@ def plate(mesh, name, lo, hi, band, holes, plain_uv, wall=None, recess=None):
     all_p = [place(pts, radius, mid)]
     count = len(pts)
     shell = [flat_tris]
-    darks = []
+    darks, parts = [], []
     for h, ring in zip(holes, rings):
         prev = ring
         for k in range(1, LIP_STEPS + 1):
@@ -297,13 +383,9 @@ def plate(mesh, name, lo, hi, band, holes, plain_uv, wall=None, recess=None):
             shell.append(np.array(strip(prev, idx)))
             prev = idx
             count += len(q)
-        q = h.outline(0, mid)
-        top = place(q, fit(q) - h.lip, mid)
-        bottom = place(q, fit(q) - h.depth, mid)
-        back = place(h.centre(mid), fit(h.centre(mid)) - h.depth, mid)
-        n = len(q)
-        a, b = np.arange(n), np.arange(n) + n
-        darks.append((np.vstack([top, bottom, back]), np.array(strip(a, b) + [(b[i], b[(i + 1) % n], 2 * n) for i in range(n)])))
+        cavity, fittings = insides(h, fit, mid)
+        darks += cavity
+        parts += fittings
     all_p = np.vstack(all_p)
     shell = np.vstack(shell)
     nrm = vertex_normals(all_p, shell)
@@ -316,4 +398,4 @@ def plate(mesh, name, lo, hi, band, holes, plain_uv, wall=None, recess=None):
     side_of = [False] * len(kept) + [True] * len(shell)
     worst = stitch_stretch(mesh, side_of, lo, hi, band, name)
     print(f"{name}: plate of {len(shell)} triangles round {len(holes)} holes; seams moved up to {worst:.5f}")
-    return darks
+    return darks, parts

@@ -30,12 +30,14 @@ ragged edges round the pads without blurring the holes.
 STEM's holes are hand-shaped: out of round by up to 8%, and coarse. So the
 grille and the port pad are rebuilt as exact shapes (scripts/model/holes.py)
 where they sit: a plate of the surface round them, with each hole a circle
-or a slot with a rounded lip, its inside a new dark primitive, Port. STEM's
-port pad is an insert with a ragged gap round it; here it is one clean
-pocket in this model's wall. The parts the old shallow holes had behind
-them would cut through the new deep ones, so they are dropped from the
-mesh: the speaker cloth and the USB-C connector (Black metal, Gold), whose
-shape doesn't fit the new opening.
+or a slot with a rounded lip. The grille's holes are dark tubes, in a new
+matte primitive, Port; the jack steps in at a metal ring to a narrower
+bore, and the USB-C socket has a metal sleeve round a tongue with gold
+contacts, in the model's own Black metal and Gold. STEM's port pad is an
+insert with a ragged gap round it; here it is one clean pocket in this
+model's wall. The parts the old shallow holes had behind them would cut
+through the new deep ones, so they are dropped from the mesh: the speaker
+cloth and the old USB-C connector, whose shape doesn't fit the new opening.
 
 Usage: python3 -I scripts/model/stem-side.py IN.glb STEM.glb OUT.glb
 IN is the model from before the change: git show af18721:app/assets/stemplayer.glb
@@ -94,8 +96,8 @@ GRILLE = [
     for k in (range(-2, 3) if row else range(-3, 3))
 ]
 PORTS = [
-    Hole(215.2, EQUATOR + 0.012, 0, 0.064, 0.01, 0.07),  # headphone jack
-    Hole(232.7, EQUATOR + 0.012, 0.087, 0.043, 0.008, 0.06),  # USB-C
+    Hole(215.2, EQUATOR + 0.012, 0, 0.064, 0.01, 0.07, "jack"),  # headphone jack
+    Hole(232.7, EQUATOR + 0.012, 0.087, 0.043, 0.008, 0.06, "usb-c"),  # USB-C
 ]
 # STEM's port pad is an insert in a pocket, with a ragged gap round it; here
 # it is one clean pocket of the same size.
@@ -308,9 +310,12 @@ def main(src, stem_src, dst):
 
     # STEM's holes are hand-shaped and coarse: round each group the shell is
     # rebuilt as a plate with exact holes in it, and STEM's insides go.
-    port_tris = []
+    cavities, fittings = [], []
     for name, (lo, hi, band, holes, plain, recess) in PLATES.items():
-        port_tris += plate(mesh, name, lo, hi, band, holes, PLAIN_UV, our_wall if plain else None, recess)
+        c, f = plate(mesh, name, lo, hi, band, holes, PLAIN_UV, our_wall if plain else None, recess)
+        cavities += c
+        fittings += f
+    port_tris = [(p, t) for p, t, _ in cavities]
 
     # The shell alone now has open edges where it meets the holes' insides,
     # and STEM's mesh has a few edges shared by three triangles, so the
@@ -337,20 +342,6 @@ def main(src, stem_src, dst):
     if len(pos) > 65535:
         raise SystemExit("too many vertices for 16-bit indices")
 
-    # The holes' insides, as one primitive.
-    pp, pt = [], []
-    base = 0
-    for sp_new, tris in port_tris:
-        vs = np.unique(tris)
-        m = np.full(len(sp_new), -1)
-        m[vs] = np.arange(len(vs)) + base
-        pp.append(sp_new[vs])
-        pt.append(m[tris])
-        base += len(vs)
-    port_pos = np.concatenate(pp)
-    port_tris = np.concatenate(pt)
-    port_nrm = vertex_normals(port_pos, port_tris)
-
     views = [g.view_bytes(i) for i in range(len(g.gltf["bufferViews"]))]
     inter = np.zeros(len(pos), dtype=[("p", "<f4", 3), ("n", "<f4", 3), ("t", "<f4", 2)])
     inter["p"], inter["n"], inter["t"] = pos, nrm, uv
@@ -376,27 +367,12 @@ def main(src, stem_src, dst):
         packed += data
     views[iv] = bytes(packed)
 
-    # The Port primitive: new views, accessors and a dark matte material.
-    pv = np.zeros(len(port_pos), dtype=[("p", "<f4", 3), ("n", "<f4", 3)])
-    pv["p"], pv["n"] = port_pos, port_nrm
-    bv = g.gltf["bufferViews"]
-    bv.append({"buffer": 0, "byteStride": 24, "target": 34962})
-    views.append(pv.tobytes())
-    bv.append({"buffer": 0, "target": 34963})
-    views.append(port_tris.astype("<u2").tobytes())
-    n_acc = len(acc)
-    acc += [
-        {
-            "bufferView": len(bv) - 2,
-            "componentType": 5126,
-            "count": len(port_pos),
-            "type": "VEC3",
-            "min": port_pos.min(0).tolist(),
-            "max": port_pos.max(0).tolist(),
-        },
-        {"bufferView": len(bv) - 2, "byteOffset": 12, "componentType": 5126, "count": len(port_pos), "type": "VEC3"},
-        {"bufferView": len(bv) - 1, "componentType": 5123, "count": port_tris.size, "type": "SCALAR"},
-    ]
+    # The holes' insides, a primitive for each material: the tubes and the
+    # dark parts in a new matte Port material, the socket's metal and
+    # contacts in the model's own Black metal and Gold.
+    groups = {"Port": [], "Black metal": [], "Gold": []}
+    for p, t, material in cavities + fittings:
+        groups[material].append((p, t))
     g.gltf["materials"].append(
         {
             "name": "Port",
@@ -404,12 +380,48 @@ def main(src, stem_src, dst):
             "pbrMetallicRoughness": {"baseColorFactor": [0.02, 0.02, 0.02, 1], "metallicFactor": 0, "roughnessFactor": 0.8},
         }
     )
+    material_index = {m["name"]: i for i, m in enumerate(g.gltf["materials"])}
+    bv = g.gltf["bufferViews"]
+    new_prims, counts = [], {}
+    for material, pieces in groups.items():
+        pp, pt, base = [], [], 0
+        for sp_new, tris in pieces:
+            vs = np.unique(tris)
+            m = np.full(len(sp_new), -1)
+            m[vs] = np.arange(len(vs)) + base
+            pp.append(sp_new[vs])
+            pt.append(m[tris])
+            base += len(vs)
+        ppos, ptris = np.concatenate(pp), np.concatenate(pt)
+        pv = np.zeros(len(ppos), dtype=[("p", "<f4", 3), ("n", "<f4", 3)])
+        pv["p"], pv["n"] = ppos, vertex_normals(ppos, ptris)
+        bv.append({"buffer": 0, "byteStride": 24, "target": 34962})
+        views.append(pv.tobytes())
+        bv.append({"buffer": 0, "target": 34963})
+        views.append(ptris.astype("<u2").tobytes())
+        n_acc = len(acc)
+        acc += [
+            {
+                "bufferView": len(bv) - 2,
+                "componentType": 5126,
+                "count": len(ppos),
+                "type": "VEC3",
+                "min": ppos.min(0).tolist(),
+                "max": ppos.max(0).tolist(),
+            },
+            {"bufferView": len(bv) - 2, "byteOffset": 12, "componentType": 5126, "count": len(ppos), "type": "VEC3"},
+            {"bufferView": len(bv) - 1, "componentType": 5123, "count": ptris.size, "type": "SCALAR"},
+        ]
+        new_prims.append(
+            {"attributes": {"POSITION": n_acc, "NORMAL": n_acc + 1}, "indices": n_acc + 2, "material": material_index[material]}
+        )
+        counts[material] = len(ptris)
+
     dropped = [prims[n] for n in ("Speaker mesh", "Black metal", "Gold")]
-    meshdef["primitives"] = [p for p in meshdef["primitives"] if not any(p is d for d in dropped)] + [
-        {"attributes": {"POSITION": n_acc, "NORMAL": n_acc + 1}, "indices": n_acc + 2, "material": len(g.gltf["materials"]) - 1}
-    ]
+    meshdef["primitives"] = [p for p in meshdef["primitives"] if not any(p is d for d in dropped)] + new_prims
     g.write(dst, views)
-    print(f"wrote {dst}: shell {len(pos)} vertices, {len(faces)} triangles; port {len(port_tris)} triangles")
+    insides = ", ".join(f"{m} {n}" for m, n in counts.items())
+    print(f"wrote {dst}: shell {len(pos)} vertices, {len(faces)} triangles; insides (triangles): {insides}")
 
 
 if __name__ == "__main__":
