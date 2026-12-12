@@ -8,7 +8,7 @@ Live at [stemplayer.dawsonxiong.workers.dev](https://stemplayer.dawsonxiong.work
 
 ## Features
 
-- Splits any song into vocals, drums, bass and everything else, with a Mel-Band RoFormer for the vocals and Demucs for the rest
+- Splits any song into vocals, drums, bass and everything else using Demucs, or with a Mel-Band RoFormer for cleaner vocals
 - Upload a file or paste a YouTube link
 - Drag along the LED grooves to turn each stem up or down while it plays
 - Echo, reverb and filter effects, plus a speed control
@@ -19,7 +19,7 @@ Live at [stemplayer.dawsonxiong.workers.dev](https://stemplayer.dawsonxiong.work
 
 The browser uploads the song straight to Cloudflare R2 with a presigned URL. A Worker then starts a Modal job, which separates the song on a GPU and sends the four stems back to a webhook. Job status is kept in R2 next to the stems, and the page polls it until they're ready. After that, playback and mixing happen client-side with the Web Audio API.
 
-Separation runs through [stemsep](https://github.com/dawsonxiong/stemsep). The vocals come from Kimberley Jensen's Mel-Band RoFormer. Demucs's `htdemucs` then separates the drums and bass from the song without the vocals, run at about a third of demucs's own GPU time. On an A10 a 4-minute song takes about 7 s from decoding to the last MP3, and the vocals score 3.6 dB SDR higher than Demucs's alone.
+Separation runs through [stemsep](https://github.com/dawsonxiong/stemsep), a faster runner for Demucs's `htdemucs` model. It uses the same model and weights at about a third of the GPU time: a 4-minute song takes 7.9 s on an A10, down from 18.4 s. With **Cleaner vocals** ticked, the vocals come from Kimberley Jensen's Mel-Band RoFormer instead, and Demucs separates the rest from the song without them. Those vocals score 3.6 dB SDR higher, for about 4 s more a song.
 
 ## Stack
 

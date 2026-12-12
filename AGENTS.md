@@ -1,10 +1,10 @@
 # stemplayer
 
-A browser replica of the Stem Player device. Upload a song, it's separated into 4 stems (vocals, drums, bass, other) by a Mel-Band RoFormer and Demucs on a serverless GPU, and you mix them in real time by dragging LED sliders on a photorealistic circular device.
+A browser replica of the Stem Player device. Upload a song, it's separated into 4 stems (vocals, drums, bass, other) by Demucs on a serverless GPU, and you mix them in real time by dragging LED sliders on a photorealistic circular device.
 
 Read `PLAN.md` for the full build plan and component specs, and `docs/handoff.md` for the performance work: stemsep, R2 job records, stem gains, GPU prewarm, link downloads on Google Cloud, live playback, and how it was all measured.
 
-Data flow: upload → R2 (presigned PUT) → `/api/separate` → Modal GPU (RoFormer + Demucs) → webhook → job record in R2 → client polls `/api/status` → `/api/stems` serves stem URLs → Web Audio API.
+Data flow: upload → R2 (presigned PUT) → `/api/separate` → Modal GPU (Demucs) → webhook → job record in R2 → client polls `/api/status` → `/api/stems` serves stem URLs → Web Audio API.
 
 Live playback (behind flags, off by default) plays a song while it's still being separated. It races the flow above and never replaces it:
 
@@ -90,10 +90,16 @@ The e2e fixtures are synthetic stems encoded with lameenc as production encodes 
 - Cloudflare Workers — `wrangler.jsonc` points `main` at `worker/index.ts`, which routes `/api/live/<taskId>` and `/api/live/<taskId>/ingest` to the `LIVE` Durable Object (`LiveRelay`, migration `v1`, SQLite-backed but storing nothing) and hands everything else to vinext's `vinext/server/fetch-handler`. Durable Objects must be exported from that file. Route handlers read bindings with `import { env } from "cloudflare:workers"`. wrangler + `@cloudflare/vite-plugin`.
 - `pnpm typecheck` runs `vinext typegen`, which writes `next-env.d.ts` and `.next/types` (`RouteContext<"/api/...">`). Both are generated and gitignored.
 - R2 (`AUDIO_BUCKET`) for uploads, stems and job records (`stems/<taskId>/job.json`, via `app/lib/jobs.server.ts`); KV (`JOBS`) for the stem cache index and rate limits. The bucket's lifecycle rules, set on the bucket rather than in code, expire `stems/` (job records included) after 14 days and `uploads/` after 1.
-- Modal (`modal/app.py`) separates on an A10 through stemsep, vendored at `modal/stemsep/` from `dawsonxiong/stemsep`. Don't edit the vendored copy: change stemsep, then run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Its benchmarks and the reasons behind `SEPARATOR_CONFIG` and `VOCALS_CONFIG` live there.
-  - The vocals come from Kimberley Jensen's Mel-Band RoFormer (MIT checkpoint, baked into the image and checked by sha256; `stemsep/roformer.py`). Demucs 4.0.1's `htdemucs` separates drums and bass from the song without them, and other is what's left, so the stems still add up to the song (`Hybrid`).
+- Modal (`modal/app.py`) runs Demucs 4.0.1's `htdemucs` on an A10 through stemsep, a faster runner for it, vendored at `modal/stemsep/` from `dawsonxiong/stemsep`. Don't edit the vendored copy: change stemsep, then run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Its benchmarks and the reasons behind `SEPARATOR_CONFIG` and `VOCALS_CONFIG` live there.
   - The MP3s encode in ~15 s segments on `ENCODER_THREADS` LAMEs, spliced at the bit reservoir into one file (`ParallelMP3`). The encoder delay is still 1105.
-  - Changing the model or the output format means bumping `OUTPUT_VERSION` in `app/lib/stem-cache.ts`.
+- **Cleaner vocals**, a checkbox under the song field (`UploadZone`), is a second way to split. It's kept per browser in `localStorage["stemplayer:cleaner-vocals"]` and read at Split (`app/lib/separation-pref.ts`).
+  - The vocals come from Kimberley Jensen's Mel-Band RoFormer (MIT checkpoint, baked into the image and checked by sha256; `stemsep/roformer.py`). `htdemucs` separates drums and bass from the song without them, and other is what's left, so the stems still add up to the song (`Hybrid`).
+  - On 12 MUSDB18 songs its vocals score 12.9 dB median SDR against 9.5. It costs ~4 s more on a 4-minute song, and first live audio comes ~0.7 s later.
+  - The models are `SEPARATION_MODELS` in `app/lib/separation-model.ts` and `MODELS` in `modal/app.py`, kept in step; `htdemucs` is the default, `roformer` the cleaner mode.
+  - `model` goes to `/api/upload` and `/api/link` (for their cache lookups), `/api/separate` (to Modal) and `/api/warm` (to ready it). Every route refuses a model not on the list. The job record keeps it, so the webhook files the stems under that model's keys.
+  - Each model has its own output version, so the stem cache (`hash:<version>:<sha256>`) and the link index (`link:<version>:<provider>:<id>`) never serve a song split one way for the other. The default's version is `htdemucs-mp3-192`, as before. Changing a model or the output format means bumping its version in `OUTPUT_VERSIONS`.
+  - The RoFormer's weights are in the GPU container's memory snapshot on the CPU, and only go to the GPU the first time a container is asked for the cleaner mode (`Separator._cleaner`): by `/api/warm?model=roformer` when a song is picked with the box ticked, or by the song itself. Default songs never wait for it.
+  - The route tests (`app/api/separation-model.test.ts`) run the handlers in Node against in-memory bindings (`app/test-stubs/`, aliased in `vitest.config.ts`).
 - Three.js via `@react-three/fiber` + drei; zustand; framer-motion; aws4fetch; `mpg123-decoder` (WASM MP3 decoding for live playback, in a Worker).
 - Tailwind v4 via `@tailwindcss/vite`. No shadcn/ui.
 - pnpm.

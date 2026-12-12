@@ -1,4 +1,5 @@
 import { POLL_INTERVAL_MS, POLL_MAX_INTERVAL_MS, POLL_TIMEOUT_MS } from "./constants";
+import { DEFAULT_MODEL, type SeparationModel } from "./separation-model";
 
 /** How long to keep asking for stems the server still calls unfinished. Only
  *  a job record from before they moved to R2 can lag the status poll: KV
@@ -52,7 +53,11 @@ export function hashFile(file: File): Promise<string> {
 /** Either a fresh task to upload into, or the finished task for the same song. */
 export type UploadTicket = { taskId: string; uploadUrl: string } | { taskId: string; cached: true };
 
-export async function requestUploadUrl(file: File, hash: string | null) {
+export async function requestUploadUrl(
+  file: File,
+  hash: string | null,
+  model: SeparationModel = DEFAULT_MODEL,
+) {
   const res = await fetch("/api/upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -61,6 +66,8 @@ export async function requestUploadUrl(file: File, hash: string | null) {
       contentType: file.type,
       fileSize: file.size,
       hash,
+      // Its cache lookup is for this model's stems.
+      ...(model !== DEFAULT_MODEL && { model }),
     }),
   });
   if (!res.ok) throw await failure(res, "Upload request failed");
@@ -73,11 +80,11 @@ export type LinkTicket =
   | { taskId: string; title: string | null }
   | { taskId: string; cached: true };
 
-export async function requestLinkTask(url: string) {
+export async function requestLinkTask(url: string, model: SeparationModel = DEFAULT_MODEL) {
   const res = await fetch("/api/link", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify(model === DEFAULT_MODEL ? { url } : { url, model }),
   });
   if (!res.ok) throw await failure(res, "Link request failed");
   return res.json() as Promise<LinkTicket>;
@@ -112,6 +119,8 @@ export async function uploadFileToR2(
 
 /** A song uploading since it was picked, before Split was pressed. */
 export type PickedUpload = {
+  /** The model its task, or the cached stems it found, are for. */
+  model: SeparationModel;
   /** The task it went into, or the finished task for the same song. */
   done: Promise<{ taskId: string; cached: boolean }>;
   /** How far the upload has got, 0–100, and who to tell as it goes on. */
@@ -123,14 +132,18 @@ export type PickedUpload = {
 const pickedUploads = new WeakMap<File, PickedUpload>();
 
 /** Uploads a picked song straight away, so that by the time Split is pressed
- *  it's usually in R2 already. Once per file: Split picks up the upload the
- *  pick started. A failed one is forgotten, so Split starts it again. */
-export function uploadPicked(file: File): PickedUpload {
+ *  it's usually in R2 already. Once per file and model: Split picks up the
+ *  upload the pick started. A failed one is forgotten, so Split starts it
+ *  again, and one for the other model is stopped, since its cache lookup
+ *  was for the wrong stems. */
+export function uploadPicked(file: File, model: SeparationModel = DEFAULT_MODEL): PickedUpload {
   const existing = pickedUploads.get(file);
-  if (existing) return existing;
+  if (existing?.model === model) return existing;
+  existing?.cancel();
 
   const controller = new AbortController();
   const upload: PickedUpload = {
+    model,
     progress: 0,
     cancel: () => {
       controller.abort();
@@ -139,7 +152,7 @@ export function uploadPicked(file: File): PickedUpload {
     done: (async () => {
       // A failed hash only costs the cache hit, never the upload.
       const hash = await hashFile(file).catch(() => null);
-      const ticket = await requestUploadUrl(file, hash);
+      const ticket = await requestUploadUrl(file, hash, model);
       if (!("uploadUrl" in ticket)) return { taskId: ticket.taskId, cached: true };
       await uploadFileToR2(
         ticket.uploadUrl,
@@ -153,7 +166,7 @@ export function uploadPicked(file: File): PickedUpload {
       return { taskId: ticket.taskId, cached: false };
     })(),
   };
-  upload.done.catch(() => forgetPicked(file));
+  upload.done.catch(() => pickedUploads.get(file) === upload && forgetPicked(file));
   pickedUploads.set(file, upload);
   return upload;
 }
@@ -164,13 +177,16 @@ export function forgetPicked(file: File): void {
   pickedUploads.delete(file);
 }
 
-/** Starts the GPU job. With `live`, asks for the stems to stream as they
- *  encode; the answer says whether they will. */
-export async function triggerSeparation(taskId: string, { live = false } = {}) {
+/** Starts the GPU job, separating with `model`. With `live`, asks for the
+ *  stems to stream as they encode; the answer says whether they will. */
+export async function triggerSeparation(
+  taskId: string,
+  { live = false, model = DEFAULT_MODEL }: { live?: boolean; model?: SeparationModel } = {},
+) {
   const res = await fetch("/api/separate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(live ? { taskId, live } : { taskId }),
+    body: JSON.stringify({ taskId, ...(live && { live }), model }),
   });
   if (!res.ok) throw await failure(res, "Failed to start separation");
   return res.json() as Promise<{ status: string; live?: boolean }>;
@@ -261,7 +277,9 @@ export async function fetchStemUrls(taskId: string) {
 }
 
 const WARM_EVERY_MS = 45_000;
-let lastWarm = 0;
+// Per model: ticking the cleaner mode readies its RoFormer even just after a
+// default warm-up.
+const lastWarm = new Map<SeparationModel, number>();
 let lastYouTubeWarm = 0;
 
 /** Starts a GPU for a song that's been picked but not yet split, so it's up
@@ -270,12 +288,19 @@ let lastYouTubeWarm = 0;
  *  With `youtube`, a song that downloads from YouTube (a YouTube, Spotify or
  *  Apple Music link) also starts the downloaders that stand in when YouTube
  *  refuses the first. */
-export function warmGpu({ youtube = false } = {}): void {
+export function warmGpu({
+  youtube = false,
+  model = DEFAULT_MODEL,
+}: { youtube?: boolean; model?: SeparationModel } = {}): void {
   const now = Date.now();
-  const gpu = now - lastWarm >= WARM_EVERY_MS;
+  const gpu = now - (lastWarm.get(model) ?? 0) >= WARM_EVERY_MS;
   const standIns = youtube && now - lastYouTubeWarm >= WARM_EVERY_MS;
   if (!gpu && !standIns) return;
-  if (gpu) lastWarm = now;
+  if (gpu) lastWarm.set(model, now);
   if (standIns) lastYouTubeWarm = now;
-  void fetch(standIns ? "/api/warm?youtube=1" : "/api/warm", { method: "POST" }).catch(() => {});
+  const params = new URLSearchParams();
+  if (standIns) params.set("youtube", "1");
+  if (model !== DEFAULT_MODEL) params.set("model", model);
+  const query = params.toString() ? `?${params}` : "";
+  void fetch(`/api/warm${query}`, { method: "POST" }).catch(() => {});
 }

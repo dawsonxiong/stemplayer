@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type PickedUpload, uploadPicked, warmGpu } from "~/lib/api";
+import { DEFAULT_MODEL } from "~/lib/separation-model";
+import { preferredModel, setCleanerVocals, useCleanerVocals } from "~/lib/separation-pref";
 import { usePlayerStore } from "~/lib/store";
 import { MAX_FILE_SIZE_MB, MAX_DURATION_MINUTES, ACCEPTED_FORMATS } from "~/lib/constants";
 import { COLLECTION_LINK, parseLink, UNSUPPORTED_LINK } from "~/lib/links";
@@ -24,6 +26,8 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
   // before then, its upload is stopped.
   const uploading = useRef<{ file: File; upload: PickedUpload } | null>(null);
   const errorId = useId();
+  const cleanerHintId = useId();
+  const cleaner = useCleanerVocals();
 
   /** A link replaces a chosen file; there's only ever one song waiting. */
   const stageLink = useCallback((url: string) => {
@@ -39,7 +43,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
     // Not for an album or playlist, which Split turns away.
     const parsed = parseLink(url.trim());
     if (parsed && parsed.kind !== "collection")
-      warmGpu({ youtube: parsed.provider !== "soundcloud" });
+      warmGpu({ youtube: parsed.provider !== "soundcloud", model: preferredModel() });
   }, []);
 
   const split = useCallback(() => {
@@ -96,11 +100,31 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
     if (picked.current !== chosen) return;
     setFile(chosen);
     setLink("");
-    warmGpu();
+    const model = preferredModel();
+    warmGpu({ model });
     // Upload now rather than on Split, which then usually finds it done.
     if (uploading.current?.file !== chosen) uploading.current?.upload.cancel();
-    uploading.current = { file: chosen, upload: uploadPicked(chosen) };
+    uploading.current = { file: chosen, upload: uploadPicked(chosen, model) };
   }, []);
+
+  /** "Cleaner vocals": kept for this browser, and for a song already picked,
+   *  its upload starts again for the other model's cache, and a GPU readies
+   *  that model. */
+  const toggleCleaner = useCallback(
+    (on: boolean) => {
+      setCleanerVocals(on);
+      const model = on ? "roformer" : DEFAULT_MODEL;
+      if (file) {
+        warmGpu({ model });
+        uploading.current = { file, upload: uploadPicked(file, model) };
+        return;
+      }
+      const parsed = parseLink(link.trim());
+      if (parsed && parsed.kind !== "collection")
+        warmGpu({ youtube: parsed.provider !== "soundcloud", model });
+    },
+    [file, link],
+  );
 
   const handleChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -292,24 +316,44 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
         </button>
       </div>
 
-      {/* An error takes the hint's place, right under what it's about. Each
-          link error names the sites itself, so the hint isn't missed. */}
-      {error ? (
-        <p
-          id={errorId}
-          role="alert"
-          className="px-4 text-center text-caption text-balance text-magenta-ink lg:text-left"
-        >
-          {error}
-        </p>
-      ) : (
-        <p aria-hidden="true" className="px-4 text-center text-caption text-ink-muted lg:text-left">
-          <span translate="no" className="whitespace-nowrap">
-            YouTube, SoundCloud, Spotify or Apple Music,
-          </span>{" "}
-          <span className="whitespace-nowrap">up to {MAX_DURATION_MINUTES} minutes.</span>
-        </p>
-      )}
+      {/* The hint, then the mode, under the field: centred on phones, from
+          its start on wide screens, as the field's text is. */}
+      <div className="flex flex-col items-center gap-2 px-4 lg:items-start">
+        {/* An error takes the hint's place, right under what it's about.
+            Each link error names the sites itself, so the hint isn't missed. */}
+        {error ? (
+          <p
+            id={errorId}
+            role="alert"
+            className="text-center text-caption text-balance text-magenta-ink lg:text-left"
+          >
+            {error}
+          </p>
+        ) : (
+          <p aria-hidden="true" className="text-center text-caption text-ink-muted lg:text-left">
+            <span translate="no" className="whitespace-nowrap">
+              YouTube, SoundCloud, Spotify or Apple Music,
+            </span>{" "}
+            <span className="whitespace-nowrap">up to {MAX_DURATION_MINUTES} minutes.</span>
+          </p>
+        )}
+        {/* Read at Split, so ticking it after picking a song still counts. */}
+        <label className="touch-target flex shrink-0 cursor-pointer items-center gap-2 text-caption text-ink-muted transition-colors hover:text-ink">
+          <input
+            type="checkbox"
+            checked={cleaner}
+            onChange={(e) => toggleCleaner(e.target.checked)}
+            aria-describedby={cleanerHintId}
+            className="size-4 cursor-pointer accent-ink"
+          />
+          Cleaner vocals (slower)
+        </label>
+        {/* Outside the label, which would read it as part of the name. */}
+        <span id={cleanerHintId} className="sr-only">
+          Separates the vocals with a second model. They come out clearer, and a song takes a few
+          seconds longer.
+        </span>
+      </div>
     </form>
   );
 }

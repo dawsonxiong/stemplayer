@@ -1,22 +1,16 @@
 /** Recognising a song that was split before, by the SHA-256 of its bytes or
  *  by the link it came from. */
 import { AUTO_DELETE_DAYS } from "./constants";
-import type { Provider } from "./links";
 import { getJob } from "./jobs.server";
 import { generatePresignedUrl } from "./utils/presigned";
 
 export const SHA256 = /^[0-9a-f]{64}$/;
 
-// Names what produced the stems. Bump it whenever modal/app.py changes the
-// model or output format, so old results stop being served for new uploads.
-const OUTPUT_VERSION = "mbr-htdemucs-mp3-192";
+// The index keys, per model, are in separation-model.ts.
+export { linkCacheKey, stemCacheKey } from "./separation-model";
 
 // A hit this close to deletion would vanish almost at once, so split again.
 export const CACHE_MAX_AGE_MS = (AUTO_DELETE_DAYS - 2) * 86_400_000;
-
-export const stemCacheKey = (hash: string) => `hash:${OUTPUT_VERSION}:${hash}`;
-export const linkCacheKey = (provider: Provider, id: string) =>
-  `link:${OUTPUT_VERSION}:${provider}:${id}`;
 
 /** Whether every stem file is still in R2. The index and job record can
  *  outlive them: a job whose files were removed early still reads as ready.

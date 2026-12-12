@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { updateJob } from "~/lib/jobs.server";
 import { STEMS } from "~/lib/constants";
 import { secretMatches } from "~/lib/utils/secret";
+import { DEFAULT_MODEL, parseModel, type SeparationModel } from "~/lib/separation-model";
 import { SHA256, linkCacheKey, stemCacheKey } from "~/lib/stem-cache";
 import type { Provider } from "~/lib/links";
 import type { AnalysisStatus } from "~/lib/analysis-schema";
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
     status: string;
     title?: string;
     link?: { provider: Provider; id: string };
+    model?: SeparationModel;
     analysis?: AnalysisStatus;
   }>(task_id, (job) => {
     // Progress posts can land after the final one; never step back from done.
@@ -113,18 +115,27 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, ignored: true });
   }
 
+  // Filed under the model that made the stems (jobs from before have none:
+  // the default), so they're only ever served for that one.
+  const model = parseModel(existing.model) ?? DEFAULT_MODEL;
   // Expires with the job, since the stems it points at go at the same time.
   if (status === "ready" && input_sha256 && SHA256.test(input_sha256)) {
-    await env.JOBS.put(stemCacheKey(input_sha256), task_id, { expirationTtl: 86400 * 14 });
+    await env.JOBS.put(stemCacheKey(input_sha256, model), task_id, {
+      expirationTtl: 86400 * 14,
+    });
   }
   // The link it came from, and for a matched song the video it was found as,
   // so pasting either again reuses these stems.
   if (status === "ready" && existing.link) {
     const { provider, id } = existing.link;
-    await env.JOBS.put(linkCacheKey(provider, id), task_id, { expirationTtl: 86400 * 14 });
+    await env.JOBS.put(linkCacheKey(provider, id, model), task_id, {
+      expirationTtl: 86400 * 14,
+    });
   }
   if (status === "ready" && matchedId) {
-    await env.JOBS.put(linkCacheKey("youtube", matchedId), task_id, { expirationTtl: 86400 * 14 });
+    await env.JOBS.put(linkCacheKey("youtube", matchedId, model), task_id, {
+      expirationTtl: 86400 * 14,
+    });
   }
 
   return Response.json({ ok: true });
