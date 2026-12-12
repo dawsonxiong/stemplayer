@@ -1,0 +1,21 @@
+.github/workflows/test.yml
+  s_9f2a4b8e4339d6::t_cddd51008be95b 2-3,44-71
+playwright.config.ts
+  s_9f2a4b8e4339d6::t_8a4d93a28b28fc 32-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43b93ef2820ab4fb1a37854bcb5f9bb8beb2a908",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
