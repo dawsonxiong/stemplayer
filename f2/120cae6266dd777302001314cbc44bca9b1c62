@@ -1,0 +1,19 @@
+docs/handoff.md
+  s_f6c3e9eacf0823::t_195808446e7973 131-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f2120cae6266dd777302001314cbc44bca9b1c62",
+  "prompts": {},
+  "sessions": {
+    "s_f6c3e9eacf0823": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b8a9348-eaca-4d40-8481-9f7d07224f97",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}

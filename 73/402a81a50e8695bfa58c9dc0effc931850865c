@@ -1,0 +1,44 @@
+app/lib/stem-cache.ts
+  s_f6c3e9eacf0823::t_b5179791ac1a11 12
+modal/stemsep/engine.py
+  s_f6c3e9eacf0823::t_7e494d8c0f9cc8 48-52,71-85,295,306-307,381,398-399
+docs/handoff.md
+  s_f6c3e9eacf0823::t_25259f2641b222 16,122-145
+  s_f6c3e9eacf0823::t_0fd97eb55f9be2 146
+THIRD_PARTY_NOTICES.md
+  s_f6c3e9eacf0823::t_b5179791ac1a11 40-91
+AGENTS.md
+  s_f6c3e9eacf0823::t_25259f2641b222 3,7,12,93-96
+modal/stemsep/audio.py
+  s_f6c3e9eacf0823::t_7e494d8c0f9cc8 9,14,31-37,40-47,50-71,82,86-91,95,100-108,118-119,123-127,131,133-136,139-259,267,279,302-304,321-322,325-328,331,337,339,539-912
+  s_f6c3e9eacf0823::t_09ea0879f57ff8 913-914
+modal/stemsep/roformer.py
+  s_f6c3e9eacf0823::t_8b5e55813f1f17 1-538
+README.md
+  s_f6c3e9eacf0823::t_25259f2641b222 11,20,26
+  s_f6c3e9eacf0823::t_95f5ba3697cf3b 22
+modal/stemsep/VENDORED
+  s_f6c3e9eacf0823::t_8b5e55813f1f17 1
+modal/app.py
+  s_f6c3e9eacf0823::t_e1834bc81333d3 971-974
+  s_f6c3e9eacf0823::t_58e48df1b8010d 179-180,802-808,844-847,852,856,860,869,873-878,880,887-890,898-901,1102,1199-1204,1206,1212
+  s_f6c3e9eacf0823::t_2c672e946f06b5 981-982
+  s_f6c3e9eacf0823::t_81c79e9ef46c02 15-22,62-64,783-791,1001,1003-1008
+  s_f6c3e9eacf0823::t_8cfdc725f470d4 792
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "73402a81a50e8695bfa58c9dc0effc931850865c",
+  "prompts": {},
+  "sessions": {
+    "s_f6c3e9eacf0823": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b8a9348-eaca-4d40-8481-9f7d07224f97",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
