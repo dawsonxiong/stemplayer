@@ -241,19 +241,31 @@ def downbeat_confidence(
 
 
 # ---- key -------------------------------------------------------------------
-# Krumhansl–Kessler profiles over a chroma vector. Adapted from stemkit's
-# python/key.py (MIT, Copyright (c) 2026 Daniel Ravina; see
-# THIRD_PARTY_NOTICES.md).
+# Key profiles over a chroma vector. The chroma and the correlation are
+# adapted from stemkit's python/key.py (MIT, Copyright (c) 2026 Daniel Ravina;
+# see THIRD_PARTY_NOTICES.md).
 
 KEY_MAX_SECONDS = 240
-KEY_FRAME = 8192
-KEY_HOP = 4096
+# 0.74 s frames, so a bin (1.35 Hz) is a fraction of a semitone even at A2,
+# where the semitone between a minor and a major third is 6.5 Hz: 8192-sample
+# frames (5.4 Hz bins) blurred the two, and read Smells Like Teen Spirit as F
+# major. A key is a property of the whole song, so time detail costs nothing.
+KEY_FRAME = 32768
+KEY_HOP = 16384
 # Four whole octaves, A2 (110 Hz) to G#6, so every pitch class gets the same
-# number of notes; below A2 a semitone is narrower than an FFT bin.
+# number of notes.
 LOW_NOTE = 45
 HIGH_NOTE = LOW_NOTE + 48
-MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
-MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
+# Albrecht & Shanahan (2013), "The Use of Large Corpora to Train a New Type of
+# Key-Finding Algorithm", Music Perception 31(1): how much each scale degree
+# sounds across a large corpus of pieces, where the tonic and fifth stand well
+# above the rest and notes outside the scale barely sound. Stemkit's
+# Krumhansl–Kessler profiles, from listeners' ratings, are much flatter: on the
+# ten songs in docs/research/analysis-set.md they took three songs' IV or V
+# chord for the tonic and read two F minor songs as F major, 4.5 of 10. These
+# get 7.5 (with the frame above; 6.5 with 8192-sample frames).
+MAJOR = np.array([0.238, 0.006, 0.111, 0.006, 0.137, 0.094, 0.016, 0.214, 0.009, 0.080, 0.008, 0.081])
+MINOR = np.array([0.220, 0.006, 0.104, 0.123, 0.019, 0.103, 0.012, 0.214, 0.062, 0.022, 0.061, 0.052])
 NOTE_NAMES = ("C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B")
 
 

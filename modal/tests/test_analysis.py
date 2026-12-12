@@ -48,9 +48,22 @@ def d_flat_major():
     return np.concatenate([i, iv, i, v, i, scale, i])
 
 
+def c_minor_with_a_long_v():
+    # i - v - VI - v, the v chord as long as the i: Krumhansl–Kessler
+    # profiles took the v for the tonic and called it G minor, as they did
+    # Rolling in the Deep.
+    cm, gm, ab = chord([48, 51, 55], 2.0), chord([55, 58, 62], 2.0), chord([56, 60, 63], 2.0)
+    return np.concatenate([cm, gm, ab, gm] * 2)
+
+
 @pytest.mark.parametrize(
     "signal, tonic, mode, camelot",
-    [(a_minor, 9, "minor", "8A"), (g_major, 7, "major", "9B"), (d_flat_major, 1, "major", "3B")],
+    [
+        (a_minor, 9, "minor", "8A"),
+        (g_major, 7, "major", "9B"),
+        (d_flat_major, 1, "major", "3B"),
+        (c_minor_with_a_long_v, 0, "minor", "5A"),
+    ],
 )
 def test_key(signal, tonic, mode, camelot):
     key = analysis.detect_key(signal(), SR)
@@ -61,6 +74,15 @@ def test_key(signal, tonic, mode, camelot):
 def test_noise_has_a_flat_chroma():
     vec = analysis.chroma(np.random.default_rng(0).standard_normal(SR * 20), SR)
     assert vec.max() / vec.min() < 1.15
+
+
+@pytest.mark.parametrize("midi", [44, 45, 46])
+def test_low_notes_keep_their_pitch_class(midi):
+    # A♭2, A2 and B♭2 are 6–7 Hz apart: with 5.4 Hz bins a low A♭ counted as
+    # much toward A as toward A♭, so a minor third read as a major one.
+    vec = analysis.chroma(tone(midi, 4.0), SR)
+    assert vec.argmax() == midi % 12
+    assert np.sort(vec)[-2] < 0.1 * vec.max()
 
 
 def test_silence_has_no_key():
