@@ -10,9 +10,9 @@ import {
   KeyControl,
   LoudnessControl,
   MasterVolume,
-  MixPresets,
 } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
+import { TempoKey } from "~/components/transport/TempoKey";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
 import { setPower } from "~/lib/mix";
@@ -411,6 +411,7 @@ export function Home() {
         <>
           <p className="text-caption text-ink-muted tabular-nums">
             {trackDetails(duration, trackDate)}
+            <TempoKey />
           </p>
           {/* Spotify and Apple Music songs are found on YouTube by
               search, so name the video: a wrong match is then obvious. */}
@@ -553,7 +554,6 @@ export function Home() {
               as the effect sliders below. */}
           {status === "ready" && (
             <div className="panel-in flex w-full flex-col gap-3">
-              <MixPresets audioEngine={audioEngine} />
               <LoopLength audioEngine={audioEngine} />
               <MasterVolume audioEngine={audioEngine} />
               <LoudnessControl />

@@ -28,8 +28,14 @@ export function Segmented<T extends string | number>({
             key={option}
             type="button"
             aria-pressed={selected}
-            onClick={() => onChange(option)}
-            className={`flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+            onClick={(e) => {
+              onChange(option);
+              // A click leaves no focus behind, so a shortcut pressed next
+              // doesn't ring the button (Chrome shows focus after a key).
+              if (e.detail > 0) e.currentTarget.blur();
+            }}
+            // Keyboard focus is a fill, not the page's magenta ring.
+            className={`flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors focus-visible:bg-well focus-visible:outline-none ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
           >
             {format(option)}
           </button>

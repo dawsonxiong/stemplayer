@@ -154,7 +154,7 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
       const fxIndex = (FX_KEYS as readonly string[]).indexOf(e.key.toLowerCase());
       if (fxIndex >= 0 && !e.shiftKey) {
         e.preventDefault();
-        selectFx(FX_NAMES[fxIndex]!);
+        selectFx(FX_NAMES[fxIndex]!, audioEngine);
         return;
       }
 

@@ -41,18 +41,18 @@ test("effects mode sets each stem's step of the picked effect", async ({ page })
   await page.keyboard.press("ArrowDown");
   await expect(drums).toHaveAttribute("aria-valuetext", "filter -1");
 
-  // Out of effects mode the sliders are levels again, and the effects play on.
+  // Out of effects mode the sliders are levels again and the effects stop;
+  // back in, the steps are as they were.
   await page.locator("body").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("e");
   await expect(page.getByRole("slider", { name: "Vocals", exact: true })).toHaveAttribute(
     "aria-valuenow",
     "100",
   );
-  await expect(page.getByRole("switch", { name: /Effects/ })).toContainText("2 stems");
-
   await page.keyboard.press("e");
+  await expect(drums).toHaveAttribute("aria-valuetext", "filter -1");
   await page.getByRole("button", { name: "Clear all" }).click();
-  await expect(page.getByRole("switch", { name: /Effects/ })).not.toContainText("stems");
+  await expect(drums).toHaveAttribute("aria-valuetext", "filter off");
   // Still playing, with nothing thrown by the worklet.
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
   expect(errors).toEqual([]);

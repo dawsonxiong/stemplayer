@@ -16,6 +16,6 @@ export function trackDetails(duration: number, date: number | null) {
   const parts: string[] = [];
   if (duration > 0) parts.push(formatTime(duration));
   if (date) parts.push(`added ${DATE_FORMAT.format(date)}`);
-  const text = parts.join(", ");
+  const text = parts.join(" · ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

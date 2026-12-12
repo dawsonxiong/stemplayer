@@ -34,7 +34,7 @@ Each song is also analysed: its beats and bars, key, loudness, and an overview f
   - A scrubber click while playing, and Shift+← →, land on a beat at the same point in it as now (`app/lib/seek.ts`), so the music keeps time.
 - Don't use madmom's DBN or anything under `madmom/models/`: those weights are non-commercial.
 
-Effects are per stem and set on the device, as on the real one: E (or the Effects switch) puts the grooves in effects mode, Q W R T Y U (or the picker) choose filter, echo, gate, crush, pump or reverb, and dragging a groove sets that stem's step of it. They keep playing outside effects mode.
+Effects are per stem and set on the device, as on the real one: E (or the Effects switch) puts the grooves in effects mode, Q W R T Y U (or the picker) choose filter, echo, gate, crush, pump or reverb, and dragging a groove sets that stem's step of it. They play only in effects mode: turning it off silences them, and turning it on brings back the steps.
 
 - The steps and what each sounds like are `app/lib/audio/dsp/steps.ts`; the DSP is plain classes in `app/lib/audio/dsp/stem-fx.ts`, run per stem inside the worklet player (`live-processor.ts`) after it undoes the stem's stored level. Every setting glides over ~10 ms, and at step 0 samples pass through untouched (Vitest checks both).
 - Echo, gate and pump follow the song's beat grid (`AudioEngine.setGrid`, from the analysis), and 120 BPM until it arrives. Reverb is one `ConvolverNode` each stem sends to after its level.
