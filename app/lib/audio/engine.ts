@@ -2,6 +2,8 @@ import type { StemName } from "../constants";
 import { LIVE_STEMS, type LiveHeader } from "../live-protocol";
 import { reverbSend, type FxSteps } from "./dsp/steps";
 import { impulse } from "./effects";
+import { Shifter } from "./shifter";
+import { shiftFor } from "../key";
 import type { FromDecoder, ToDecoder } from "./live-decoder.worker";
 import type { FromPlayerNode, PlayerOptions, ToPlayer } from "./live-processor";
 // Vite bundles the worklet on its own and hands back its URL; the linter
@@ -102,6 +104,13 @@ export class AudioEngine {
   private fxSteps: Map<StemName, FxSteps> = new Map();
   /** The song's beat times, for the synced effects. */
   private grid: Float64Array | null = null;
+  /** Between the stems and the master; lives as long as the context. */
+  private shifter: Shifter | null = null;
+  private pitch = { transpose: 0, keepPitch: false };
+  private speed = 1;
+  /** Each stem's recent analyser readings, to show the LEDs as late as the
+   *  shifter makes the sound. */
+  private levelHistory: Map<StemName, { t: number; data: Uint8Array }[]> = new Map();
   /** Each stem's own level; isolation silences on top without losing it. */
   private levels: Map<StemName, number> = new Map();
   private isolated: Set<StemName> = new Set();
@@ -153,6 +162,8 @@ export class AudioEngine {
       this.limiter.release.value = 0.1;
       this.loudnessGain = this.ctx.createGain();
       this.loudnessGain.gain.value = 10 ** (this.loudnessDb / 20);
+      this.shifter = new Shifter(this.ctx, this.masterGain);
+      this.applyPitch();
       this.masterGain.connect(this.loudnessGain);
       this.loudnessGain.connect(this.limiter);
       this.limiter.connect(this.ctx.destination);
@@ -263,10 +274,10 @@ export class AudioEngine {
   /** The bus the stems meet on, and the reverb beside it. */
   private setUpBus(ctx: AudioContext): void {
     this.bus = ctx.createGain();
-    this.bus.connect(this.masterGain!);
+    this.bus.connect(this.shifter!.input);
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = impulse(ctx, 2.4);
-    this.reverb.connect(this.masterGain!);
+    this.reverb.connect(this.shifter!.input);
   }
 
   private addStem(
@@ -718,6 +729,8 @@ export class AudioEngine {
   }
 
   setSpeed(rate: number): void {
+    this.speed = rate;
+    this.applyPitch();
     if (this.live) {
       // Where it is now, at the old rate, before the new one takes over.
       if (this.ctx) {
@@ -816,7 +829,32 @@ export class AudioEngine {
     if (!stem) return new Uint8Array(0);
     const data = new Uint8Array(stem.analyser.frequencyBinCount);
     stem.analyser.getByteFrequencyData(data);
-    return data;
+    // The analysers hear the stems before the shifter does: hold their
+    // readings back as long as it holds the sound back.
+    const delay = this.shifter?.latency ?? 0;
+    if (delay <= 0) return data;
+    const now = performance.now() / 1000;
+    const history = this.levelHistory.get(stemName) ?? [];
+    this.levelHistory.set(stemName, history);
+    history.push({ t: now, data });
+    while (history.length > 1 && history[1]!.t <= now - delay) history.shift();
+    return history[0]!.data;
+  }
+
+  /** Transposes by `transpose` semitones, and with `keepPitch` takes back
+   *  off what the speed adds. */
+  setPitch(transpose: number, keepPitch: boolean): void {
+    this.pitch = { transpose, keepPitch };
+    this.applyPitch();
+  }
+
+  /** Resolves once the shifter is in the path, for tests and the clock. */
+  pitchReady(): Promise<void> {
+    return this.shifter?.ready() ?? Promise.resolve();
+  }
+
+  private applyPitch(): void {
+    this.shifter?.set(shiftFor(this.pitch.transpose, this.speed, this.pitch.keepPitch));
   }
 
   get recorder(): MixRecorder | null {
@@ -848,7 +886,7 @@ export class AudioEngine {
     const live = this.live;
     const ctx = this.ctx;
     if (!live || !ctx || !live.playing || live.buffering) return this.currentTime;
-    const latency = ctx.outputLatency || ctx.baseLatency || 0;
+    const latency = (ctx.outputLatency || ctx.baseLatency || 0) + (this.shifter?.latency ?? 0);
     const at = ctx.currentTime - latency;
     const reports = live.reports;
     let r: Report | undefined;
@@ -918,6 +956,7 @@ export class AudioEngine {
       this._recorder = null;
       this.fxSteps.clear();
       this.grid = null;
+      this.levelHistory.clear();
     }
     for (const [, stem] of this.stems) {
       if (stem.audio) {

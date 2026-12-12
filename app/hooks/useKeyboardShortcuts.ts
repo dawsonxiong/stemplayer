@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { cycleLoop, resizeLoop, toggleLoop } from "~/lib/loop";
 import { jumpBar } from "~/lib/seek";
+import { stepTranspose, toggleKeepPitch } from "~/lib/pitch";
 import { selectFx, toggleEffects } from "~/lib/effects";
 import { FX_NAMES } from "~/lib/audio/dsp/steps";
 import { FX_KEYS } from "~/components/effects/EffectsPanel";
@@ -110,6 +111,20 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
       if (preset !== undefined) {
         e.preventDefault();
         applyMixPreset(audioEngine, MIX_PRESET_NAMES[preset]!);
+        return;
+      }
+
+      // - and = — down or up a semitone (+ too, which is Shift+= on most layouts)
+      if (e.key === "-" || e.key === "=" || e.key === "+") {
+        e.preventDefault();
+        stepTranspose(e.key === "-" ? -1 : 1);
+        return;
+      }
+
+      // K — speed changes keep the pitch, or not
+      if (e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        toggleKeepPitch();
         return;
       }
 

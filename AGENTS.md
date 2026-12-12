@@ -41,6 +41,12 @@ Effects are per stem and set on the device, as on the real one: E (or the Effect
 - The `<audio>` fallback (`?worklet=0`) has only the reverb.
 - LEDs: at 0 none light. A bipolar effect (filter, crush, pump) lights out from the middle of the four: up to two toward the rim in cyan above 0, toward the hub in magenta below. The others fill from the hub in cyan. The shader takes them as `uFx*` uniforms in `DeviceCanvas.tsx`.
 
+Pitch: the Key row (or - and =) transposes the song −6 to +6 semitones and shows where it takes the analysed key (`A maj → B♭ maj · 11B → 6B`). Keep pitch (K) holds the pitch when the speed changes. Tapping the key picks the song's key by hand, kept per song in localStorage (`stemplayer:key:<taskId>`).
+
+- The shifter is Signalsmith Stretch (`signalsmith-stretch`, WASM in its own AudioWorklet) in live-input mode, between the bus and reverb and the master (`app/lib/audio/shifter.ts`). Its shift is `transpose − 12·log2(rate)` with keep pitch, else `transpose` (`app/lib/key.ts`).
+- It joins the path only when a song is first shifted, crossfading from the dry path, and stays for the session so crossing 0 doesn't jump. It holds the sound back 120 ms: `heardTime` adds its latency, and `getAnalyserData` returns the levels from that long ago so the LEDs don't lead.
+- Its worklet is built from the library's own source with `toString()`, which bundling breaks: `shifter.ts` imports the file `?url` and loads it from there, page and worklet both.
+
 A song link skips the upload: `/api/link` parses it (`app/lib/links.ts`) and looks it up (`app/lib/links.server.ts`) → `/api/separate` → the Modal job has `fetch_link`, a small CPU function on Google Cloud, download the audio with yt-dlp, then carries on as above. Link audio that libsndfile can't read (YouTube's Opus and AAC) streams into separation through ffmpeg.
 
 - YouTube and SoundCloud are downloaded directly; oEmbed gives the title, and for SoundCloud the numeric track ID.
