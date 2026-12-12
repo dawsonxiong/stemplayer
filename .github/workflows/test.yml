@@ -44,11 +44,17 @@ jobs:
   # The same Playwright tests in Firefox and in WebKit (Safari's engine),
   # each in its own job.
   browsers:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        include:
+          - browser: firefox
+            os: ubuntu-latest
+          # On macOS: Linux WebKit plays audio through GStreamer, not
+          # Safari's stack, and its timing failed tests that pass in Safari.
+          - browser: webkit
+            os: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -58,9 +64,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
-      # The runner has no sound card. Chromium fakes one; Firefox and WebKit
+      # The Linux runner has no sound card. Chromium fakes one; Firefox and WebKit
       # need a device to run their audio clock, so give them a silent one.
-      - run: |
+      - if: runner.os == 'Linux'
+        run: |
           sudo apt-get install -y pulseaudio
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=silent
