@@ -13,6 +13,7 @@ Everything below is merged into `main` and deployed by CI.
   - A weekly workflow proposes yt-dlp bumps.
   - A residential proxy sits between the regions and Apify. It's out of data and won't be topped up for now; see "Open".
   - The processing steps show measured times; the GPU start is ~5 s, not "up to 30 s".
+- **Fifth pass** (2026-12, this branch; stemsep `dawson/stemsep-v2`): a Cleaner vocals mode (RoFormer), parallel MP3 encoding, soxr. See "Fifth pass" below.
 - **Real users, 2026-10-12:** 4 link splits, 2 with live playback. One video (`UGTHKx15WXA`) was refused and a stand-in region got it in 5.2 s, with no Apify. No crashes and no live-playback errors.
 
 Other places:
@@ -117,6 +118,44 @@ Split → all four stems playable in the browser. Medians unless noted; all from
 - **A Media Source Extensions player:** on iPhone (and Playwright's WebKit), MSE audio passed through `createMediaElementSource` reaches Web Audio as silence.
 - **A chunked POST from Modal to the relay:** Cloudflare's edge buffers the whole request body before the Worker runs. WebSocket ingest streams, at ~50 ms from Modal to the browser.
 - **One warm-up call after a deploy:** it only takes the snapshot for one kind of machine.
+
+## Fifth pass (2026-12)
+Two ways to split now: the default, htdemucs alone, and **Cleaner vocals**, a checkbox under the song field that takes the vocals from a Mel-Band RoFormer and the drums and bass from htdemucs on the rest. Both got the parallel MP3 encoding and soxr.
+
+Measured on an A10, warm, 245 s song (stemsep `bench/job.py`, `results/p7/`, README "Fifth pass"); vocal SDR is the median on 12 MUSDB18-HQ songs:
+
+| | whole job | first MP3 bytes | vocals SDR |
+|---|--:|--:|--:|
+| before: htdemucs, one LAME per stem | 3.55 s | 0.30 s | 9.48 dB |
+| default now: htdemucs, `ParallelMP3` | 2.86 s | 0.28 s | 9.48 dB |
+| Cleaner vocals: RoFormer + htdemucs, `ParallelMP3` | 6.97 s | 0.94 s | **12.89 dB** |
+
+On staging, on 2026-12-12, this branch and `main` ran as two staging apps side by side, with a 3:33 YouTube song:
+
+| | `main` | default | Cleaner vocals |
+|---|--:|--:|--:|
+| separate + encode, warm | 3.47–3.49 s | 2.45–2.47 s | 6.02–6.04 s |
+| first MP3 bytes after separating starts, warm | 0.61–0.64 s | 0.48–0.51 s | 1.06–1.09 s |
+| cold start (`warm()`), fastest of 4 | 2.35 s | 2.59 s | – |
+
+- **Cold starts** vary from 2 s to over 30 s in both apps, depending on Modal's capacity, and four of each can't tell them apart.
+  - The first try kept the RoFormer's weights in the memory snapshot. Its fastest restores were 2.2–3.3 s, against 1.5–1.7 s for `main`, so the weights now load on first use instead.
+  - Loading them takes 2.0–2.3 s, or 3.0 s with the warm-up.
+  - A pick with the box ticked starts that load (`/api/warm?model=roformer`), and a link's download hides it. No song in these runs waited for it.
+- **The cleaner mode's other stems** improved too, by median SDR: other 6.44 → 7.19, drums 7.70 → 8.10, bass 9.02 → 9.26. It passed the gate set for a default, at most 5 s more per job and first audio within 1.5 s, but stays opt-in.
+- **Cost:** the cleaner mode costs ~0.14¢ more GPU time per song, and the image is 913 MB bigger.
+- **Cache keys:** each mode has its own output version: `htdemucs-mp3-192`, unchanged, and `mbr-htdemucs-mp3-192`. Songs split before stay cached for the default, and a song cached in one mode is split again when asked for in the other.
+- **`ParallelMP3`.**
+  - Each stem is encoded in segments on 8 threads, then spliced at LAME's bit reservoir.
+  - The result is within ±0.01 dB of one encode.
+  - The encoder delay is unchanged (1105), so neither the job record nor the live HEADER changed.
+- **soxr.**
+  - `decode` and `_ffmpeg_blocks` decode at the file's own rate and resample with soxr HQ.
+  - `decode_blocks` now streams 48 kHz and mono files instead of decoding them whole, bit-identical to `decode`.
+- **`GrowingFile`** in stemsep. `decode_blocks` can read it while it's still being written, for separating during an upload. stemplayer doesn't use it yet.
+- **Tried and dropped: `torch.compile` with Inductor's mega-cache in a Volume.**
+  - Warm, it was 0.85 s faster.
+  - Every cold container still spent 67–138 s autotuning in its first call. AOTInductor is the next thing to try.
 
 ## Open
 - **Uploads on slow connections:** the biggest remaining wait (see the table). Options: start separating while the file uploads (chunked presigned PUTs that the job reads as they land), or shrink WAV and FLAC in the browser before sending.

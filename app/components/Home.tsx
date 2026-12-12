@@ -30,6 +30,7 @@ import { trackDetails } from "~/lib/utils/format";
 import { splitArtist, titleFromFilename } from "~/lib/utils/title";
 import { findTrack, forgetTrack, rememberTrack } from "~/lib/history";
 import { parseLink } from "~/lib/links";
+import { preferredModel } from "~/lib/separation-pref";
 import { LiveSession } from "~/lib/audio/live";
 import { liveEnabled } from "~/lib/audio/live-support";
 import {
@@ -124,6 +125,8 @@ export function Home() {
       // The link field only submits links it could read, so there's a provider.
       const source: Source =
         "file" in input ? "file" : (parseLink(input.url)?.provider ?? "youtube");
+      // Ticked or not at Split: "Cleaner vocals" (UploadZone).
+      const model = preferredModel();
       const store = usePlayerStore.getState();
       store.reset();
       store.setSource(source);
@@ -169,7 +172,10 @@ export function Home() {
 
       /** Starts the GPU job (unless `started` already has) and waits for it,
        *  lighting each step as it goes. */
-      const separate = async (taskId: string, started = triggerSeparation(taskId, { live })) => {
+      const separate = async (
+        taskId: string,
+        started = triggerSeparation(taskId, { live, model }),
+      ) => {
         enter("start");
         store.setStatus("processing");
         startLive(taskId, started);
@@ -203,7 +209,7 @@ export function Home() {
         if ("file" in input) {
           store.setStatus("uploading");
           // Usually under way since the song was picked, and often finished.
-          const upload = uploadPicked(input.file);
+          const upload = uploadPicked(input.file, model);
           store.setProcessingProgress(upload.progress);
           upload.onProgress = (progress) => store.setProcessingProgress(progress);
           const ticket = await upload.done;
@@ -224,12 +230,12 @@ export function Home() {
           // Hold it long enough to see; a slow lookup isn't held any longer.
           // Only the step is held: the job starts as soon as there's a task.
           const shown = new Promise((r) => setTimeout(r, MIN_LOOKUP_MS));
-          const ticket = await requestLinkTask(input.url);
+          const ticket = await requestLinkTask(input.url, model);
           taskId = ticket.taskId;
           store.setTaskId(taskId);
           if (!("cached" in ticket)) {
             if (ticket.title) store.setTrackTitle(ticket.title);
-            const started = triggerSeparation(taskId, { live });
+            const started = triggerSeparation(taskId, { live, model });
             started.catch(() => {}); // reported by separate, after the hold
             // Now rather than after the hold, so the relay starts out near the
             // person, not near Modal.
