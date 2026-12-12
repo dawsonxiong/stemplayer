@@ -295,11 +295,15 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
       {/* An error takes the hint's place, right under what it's about. Each
           link error names the sites itself, so the hint isn't missed. */}
       {error ? (
-        <p id={errorId} role="alert" className="px-4 text-caption text-balance text-magenta-ink">
+        <p
+          id={errorId}
+          role="alert"
+          className="px-4 text-center text-caption text-balance text-magenta-ink lg:text-left"
+        >
           {error}
         </p>
       ) : (
-        <p aria-hidden="true" className="px-4 text-caption text-ink-muted">
+        <p aria-hidden="true" className="px-4 text-center text-caption text-ink-muted lg:text-left">
           <span translate="no" className="whitespace-nowrap">
             YouTube, SoundCloud, Spotify or Apple Music,
           </span>{" "}
