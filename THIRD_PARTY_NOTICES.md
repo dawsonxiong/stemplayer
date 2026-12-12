@@ -4,7 +4,7 @@ Code adapted from other projects, with their licences.
 
 ## stemkit
 
-`modal/analysis.py`'s key detection (`chroma`, `detect_key`, the Krumhansl–Kessler profiles) and the key test signals in `modal/tests/test_analysis.py` are adapted from stemkit's `python/key.py` and `python/tests/test_key.py` (https://github.com/danielravina/stemkit).
+`modal/analysis.py`'s key detection (`chroma` and `detect_key`, which now use Albrecht–Shanahan profiles in place of stemkit's Krumhansl–Kessler ones) and the key test signals in `modal/tests/test_analysis.py` are adapted from stemkit's `python/key.py` and `python/tests/test_key.py` (https://github.com/danielravina/stemkit).
 
 ```
 MIT License
