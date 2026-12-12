@@ -953,6 +953,46 @@ def _prefetch(blocks):
     return read()
 
 
+class _Cleaner:
+    """The cleaner mode's separator before its RoFormer has loaded: what
+    `_separate` reads up front (the rate and channels, Demucs's), and once the
+    warm-up it waits for has joined, the Hybrid itself."""
+
+    def __init__(self, demucs):
+        self.samplerate = demucs.samplerate
+        self.audio_channels = demucs.audio_channels
+        self.sources = demucs.sources
+        self.hybrid = None
+        self.error: Exception | None = None
+        self.load_s: float | None = None
+        self.warm_s: float | None = None
+
+    def ready(self, hybrid, load_s: float) -> None:
+        self.hybrid, self.load_s = hybrid, round(load_s, 3)
+
+    def failed(self, error: Exception) -> None:
+        self.error = error
+
+    def _get(self):
+        if self.hybrid is None:
+            raise RuntimeError(f"the RoFormer didn't load: {self.error!r}")
+        return self.hybrid
+
+    def separate(self, *args, **kwargs):
+        return self._get().separate(*args, **kwargs)
+
+    def separate_stream(self, *args, **kwargs):
+        return self._get().separate_stream(*args, **kwargs)
+
+    def timings(self) -> dict:
+        out = {}
+        if self.load_s is not None:
+            out["cleaner_load"] = self.load_s
+        if self.warm_s is not None:
+            out["cleaner_ready"] = self.warm_s
+        return out
+
+
 def _run_demucs(separator, wav=None, blocks=None, sink=None) -> dict:
     """Split a song into its stems with the separator's model, on whichever
     device it's on, handing each stretch to `sink` as it's finished. The
@@ -1006,17 +1046,14 @@ class Separator:
     @modal.enter(snap=True)
     def load_model(self):
         from stemsep import Config, Separator as Stemsep
-        from stemsep.roformer import Hybrid, RoformerConfig, RoformerVocals, load_kim
 
-        # No GPU while the snapshot is taken, so the models load on the CPU.
+        # No GPU while the snapshot is taken, so the model loads on the CPU.
         self.separator = Stemsep("htdemucs", Config(**SEPARATOR_CONFIG), device="cpu")
-        # The cleaner mode's RoFormer, in half precision. Its weights are in
-        # the snapshot, so a cold start doesn't read and check 913 MB, but
-        # they only go to the GPU when that mode is asked for (_cleaner).
-        self.vocals = RoformerVocals(
-            load_kim(ROFORMER_PATH), RoformerConfig(**VOCALS_CONFIG), device="cpu"
-        )
-        self.cleaner = Hybrid(self.separator, self.vocals)
+        # The cleaner mode's RoFormer loads only when it's asked for
+        # (_cleaner). With its weights in the snapshot too, a cold start took
+        # ~0.6–1 s longer for every song.
+        import stemsep.roformer  # noqa: F401
+        self.cleaner = _Cleaner(self.separator)
         # Imported into the snapshot, so a cold start doesn't pay for it.
         import beat_this.inference  # noqa: F401
 
@@ -1043,9 +1080,9 @@ class Separator:
     def _cleaner(self):
         """The thread that readies the RoFormer, started the first time the
         cleaner mode is asked for (a warm-up from a pick with it on, or a
-        song): onto the GPU, then through a throwaway clip for its CUDA
-        kernels. Not at start, so Demucs-only songs, the default, start and
-        run as they did without it."""
+        song): loaded onto the GPU, then through a throwaway clip for its
+        CUDA kernels. Not at start, so Demucs-only songs, the default, start
+        and run as they did without it."""
         import threading
 
         with self.cleaner_lock:
@@ -1056,14 +1093,27 @@ class Separator:
 
     def _ready_cleaner(self):
         import torch
+        from stemsep.roformer import Hybrid, RoformerConfig, RoformerVocals, load_kim
 
         # After Demucs's own warm-up, which a default song may be waiting on.
         self.warmup.join()
-        self.vocals.to("cuda")
+        start = time.perf_counter()
         try:
-            self.cleaner.separate(torch.randn(2, 44100 * 20) * 0.1, sink=lambda _: None)
+            # The image's build checked the file's sha256, and it can't change
+            # since, so it isn't hashed again here (~2 s).
+            model = load_kim(ROFORMER_PATH, check=False)
+            # Straight to the GPU, where casting it to half precision is quick.
+            vocals = RoformerVocals(model, RoformerConfig(**VOCALS_CONFIG), device="cuda")
+            hybrid = Hybrid(self.separator, vocals)
+            self.cleaner.ready(hybrid, time.perf_counter() - start)
+        except Exception as e:
+            self.cleaner.failed(e)
+            return
+        try:
+            hybrid.separate(torch.randn(2, 44100 * 20) * 0.1, sink=lambda _: None)
         except Exception:
             pass  # the song's own separation will meet any real problem
+        self.cleaner.warm_s = round(time.perf_counter() - start, 3)
 
     def _load_beats(self):
         import numpy as np
@@ -1131,7 +1181,7 @@ class Separator:
             separator, warmup = self.cleaner, self._cleaner()
         elif model != DEFAULT_MODEL:
             raise ValueError(f"unknown model {model!r}")
-        return _separate(
+        result = _separate(
             separator,
             task_id,
             webhook_url,
@@ -1141,6 +1191,11 @@ class Separator:
             model=model,
             **song,
         )
+        if model == "roformer" and isinstance(result, dict):
+            # How long readying it took this container, the first song's wait
+            # at most: to load it, and with its warm-up.
+            result.setdefault("timings", {}).update(self.cleaner.timings())
+        return result
 
 
 def _separate(
