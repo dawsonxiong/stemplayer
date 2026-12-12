@@ -1,0 +1,45 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_ada1febc3ddfa5 31
+app/app.css
+  s_9f2a4b8e4339d6::t_154a33b277074c 246-249
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_a3b4c40e03bec2 8,13,24,108,602
+app/components/device/DeviceCanvas.tsx
+  s_9f2a4b8e4339d6::t_e563514880ac6a 905-906,908,910-913,916,945,959
+app/components/effects/EffectsPanel.tsx
+  s_9f2a4b8e4339d6::t_7695a6f64085d5 109
+app/components/transport/ResetEverything.tsx
+  s_9f2a4b8e4339d6::t_f14180adc61889 1-19
+app/components/transport/TransportBar.tsx
+  s_9f2a4b8e4339d6::t_238ebb6941b4d7 23-28
+app/hooks/useSavedEffects.test.ts
+  s_9f2a4b8e4339d6::t_a85a6e89f8f25f 1-28
+app/hooks/useSavedEffects.ts
+  s_9f2a4b8e4339d6::t_315410ae33d187 1-49
+app/hooks/useSongAnalysis.ts
+  s_9f2a4b8e4339d6::t_02513b0f2fca3e 7-8,14,16,41-42
+app/lib/loop.ts
+  s_9f2a4b8e4339d6::t_34b60fa9e0a0f1 17,21
+app/lib/reset.ts
+  s_9f2a4b8e4339d6::t_f8a7c2bf8c808c 1-40
+app/lib/store.ts
+  s_9f2a4b8e4339d6::t_0b061541d3f811 18,192-193,199-200
+tests/e2e/effects.spec.ts
+  s_9f2a4b8e4339d6::t_d16cc4933bf080 57,63-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "db0955f885d48d6838540393cd1af08a7b6c1ed0",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
