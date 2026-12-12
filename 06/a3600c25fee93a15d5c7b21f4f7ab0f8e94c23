@@ -1,0 +1,41 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_032100e7ef7c45 37
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_4f649b3a99893e 15,414
+app/components/device/MasterVolume.tsx
+  s_9f2a4b8e4339d6::t_4ead3b19fed69d 45,56-57,70
+app/components/effects/EffectsPanel.tsx
+  s_9f2a4b8e4339d6::t_448bf02842a71e 66
+app/components/transport/TempoKey.tsx
+  s_9f2a4b8e4339d6::t_294d2b60a6e985 1-2,5-12,14-17
+app/components/ui/Segmented.tsx
+  s_9f2a4b8e4339d6::t_493ac87dcb3d48 31-38
+app/hooks/useKeyboardShortcuts.ts
+  s_9f2a4b8e4339d6::t_5041427aafabd7 157
+app/lib/effects.ts
+  s_9f2a4b8e4339d6::t_44d8c9c170917f 9-10,12,16,19-25
+app/lib/utils/format.ts
+  s_9f2a4b8e4339d6::t_5da23189511478 19
+tests/e2e/analysis.spec.ts
+  s_9f2a4b8e4339d6::t_69139e38f6c746 10-13,24,28,31
+tests/e2e/beat-loops.spec.ts
+  s_9f2a4b8e4339d6::t_9c0982b7f492ac 17,79,85
+tests/e2e/effects.spec.ts
+  s_9f2a4b8e4339d6::t_fd60535a53358a 44-45,53,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06a3600c25fee93a15d5c7b21f4f7ab0f8e94c23",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
