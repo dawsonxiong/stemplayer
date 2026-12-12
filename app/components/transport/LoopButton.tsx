@@ -25,7 +25,7 @@ export function LoopButton({ audioEngine }: LoopButtonProps) {
       type="button"
       onClick={() => toggleLoop(audioEngine)}
       // Dashed while waiting for the out point, solid once the loop is set.
-      className={`btn-icon ${pending ? "border-dashed" : ""} ${active || pending ? "border-cyan-ink" : ""}`}
+      className={`btn-icon btn-icon-sm ${pending ? "border-dashed" : ""} ${active || pending ? "border-cyan-ink" : ""}`}
       // The label already names the next action; "pressed" on top of it would
       // read as "Clear loop, pressed".
       aria-label={label}

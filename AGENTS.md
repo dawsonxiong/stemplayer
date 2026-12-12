@@ -99,7 +99,7 @@ The design system lives in the `@theme` block of `app/app.css`. Tailwind's defau
 - Text: `text-wordmark` / `text-wordmark-compact` (phones), `text-headline` (song title on phones), `text-display` (headlines, song title), `text-body`, `text-caption`, `text-micro` (caps labels). Each sets its own line height and tracking.
 - Colour: `page`, `raised`, `ink`, `ink-muted`, `line`, `line-strong`, `well`, `led-cyan`, `led-magenta`, `cyan-ink` (on), `magenta-ink` (focus, errors), `record`.
 - Radius: `rounded-panel`, `rounded-row`, `rounded-key`, `rounded-full`.
-- Buttons: `btn-primary`, `btn-secondary`, `btn-icon`.
+- Buttons: `btn-primary`, `btn-secondary`, `btn-icon` (`btn-icon-sm` for the play bar's loop and record, the size of play).
 
 Use classes, not inline `style` or arbitrary values like `text-[13px]`. If nothing fits, add a token to `app.css` first.
 
