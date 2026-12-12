@@ -1,0 +1,21 @@
+app/components/device/DeviceCanvas.tsx
+  s_6406a7ecc56f0a::t_a42317b40597ee 2,369-385,392,404-405,420-423,454-459,637-640
+app/components/device/Device.tsx
+  s_6406a7ecc56f0a::t_4ad6407ff5055d 1,22-25,30,37-39,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "06a5e3ac48e0e2b5568432a178c2f87b82b7dbf9",
+  "prompts": {},
+  "sessions": {
+    "s_6406a7ecc56f0a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ffd43f6f-59d7-4a39-8ded-ed6e09562fca",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
