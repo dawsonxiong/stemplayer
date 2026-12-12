@@ -2,7 +2,8 @@
  *  stems/<taskId>/analysis.json. Keep the two in step. Times are seconds of
  *  the separated audio, which is the worklet player's clock. */
 
-export const ANALYSIS_VERSION = 1;
+/** 2 added sections. A song analysed at 1 is analysed again when opened. */
+export const ANALYSIS_VERSION = 2;
 /** modal/analysis.py's OVERVIEW_CURVE. */
 export const OVERVIEW_CURVE = 0.75;
 
@@ -22,6 +23,22 @@ export type SongKey = {
   confidence: number;
 };
 
+export const SECTION_LABELS = [
+  "start",
+  "intro",
+  "verse",
+  "chorus",
+  "break",
+  "instrumental",
+  "outro",
+  "end",
+] as const;
+export type SectionLabel = (typeof SECTION_LABELS)[number];
+
+/** A part of the song, from one bar line to another. "start" and "end" are
+ *  the silence before and after the music. */
+export type Section = { start: number; end: number; label: SectionLabel; bars: number };
+
 export type Analysis = {
   version: number;
   duration: number;
@@ -40,6 +57,9 @@ export type Analysis = {
     /** To -14 LUFS, kept so the peak stays at or under -1 dBFS. */
     gainDb: number;
   } | null;
+  /** The song's parts, end to end; empty with no beat grid. Absent from
+   *  version 1. */
+  sections?: Section[];
   /** Per stem, base64 of one byte per slice of the song: amplitude against
    *  the 99th percentile of all stems' slices (capped at 1), raised to
    *  OVERVIEW_CURVE, times 255. */

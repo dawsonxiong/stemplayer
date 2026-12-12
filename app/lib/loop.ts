@@ -62,6 +62,13 @@ function playBeatLoop(audioEngine: AudioEngine, beats: Float64Array, loop: BeatL
   }
 }
 
+/** A loop from beat `from`, `length` beats long: a section's. */
+export function loopBeats(audioEngine: AudioEngine | null, from: number, length: number) {
+  if (!audioEngine) return;
+  const beats = beatTimes(usePlayerStore.getState().analysis);
+  if (beats) playBeatLoop(audioEngine, beats, { from, length });
+}
+
 /** L, or a tap on the loop button: a 4-beat loop from the beat just heard,
  *  or clears the loop there is. A loop by hand for a song with no grid. */
 export function toggleLoop(audioEngine: AudioEngine | null) {

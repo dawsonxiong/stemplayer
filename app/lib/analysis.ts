@@ -43,6 +43,31 @@ export async function fetchAnalysis(taskId: string, signal: AbortSignal): Promis
   return null;
 }
 
+/** A newer analysis of a song analysed before the current version (one
+ *  from before sections), or null if none comes. The old one keeps playing
+ *  meanwhile; the new one replaces it in R2 when it's written. */
+export async function upgradeAnalysis(
+  taskId: string,
+  signal: AbortSignal,
+): Promise<Analysis | null> {
+  const res = await fetch(`/api/analyze/${taskId}?upgrade=1`, { method: "POST", signal });
+  if (!res.ok) return null;
+  const { url } = (await res.json()) as { url: string | null };
+  if (!url) return null;
+  const deadline = Date.now() + PENDING_GIVE_UP_MS;
+  while (Date.now() < deadline) {
+    await wait(POLL_MS, signal);
+    const file = await fetch(url, { signal, cache: "no-store" }).catch((err: unknown) => {
+      if (signal.aborted) throw err;
+      return null;
+    });
+    if (!file?.ok) continue;
+    const data: unknown = await file.json();
+    if (isAnalysis(data) && data.version >= ANALYSIS_VERSION) return data;
+  }
+  return null;
+}
+
 /** The beat a time falls in: its bar (from 1) and beat in the bar (from 1),
  *  or null before the first beat or with no grid. */
 export function barBeatAt(
