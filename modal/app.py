@@ -1339,10 +1339,12 @@ ENCODER_DELAY = 1105
     timeout=300,
     secrets=[modal.Secret.from_name("r2-creds"), webhook_secret],
 )
-def analyze_job(task_id: str, webhook_url: str, stems: dict, gains: dict) -> dict:
-    """The analysis for a song separated before there was one: its stored
-    MP3s, decoded and turned back up, on the CPU. Reports `analysis` to the
-    webhook as a finished job does."""
+def analyze_job(task_id: str, webhook_url: str, stems: dict, gains: dict, upgrade: bool = False) -> dict:
+    """The analysis for a song separated before there was one, or (`upgrade`)
+    analysed at an older version: its stored MP3s, decoded and turned back
+    up, on the CPU. Reports `analysis` to the webhook as a finished job does,
+    except a failed upgrade, which leaves the old analysis.json and its
+    "ready"."""
     import io
 
     import boto3
@@ -1379,7 +1381,8 @@ def analyze_job(task_id: str, webhook_url: str, stems: dict, gains: dict) -> dic
         print(json.dumps({"task_id": task_id, "backfill_analysis": seconds}))
         return {"task_id": task_id, "analysis": status, "seconds": seconds}
     finally:
-        _report(webhook_url, {"task_id": task_id, "analysis": status})
+        if not (upgrade and status == "error"):
+            _report(webhook_url, {"task_id": task_id, "analysis": status})
 
 
 def _valid_input(given: dict) -> bool:
@@ -1512,8 +1515,8 @@ def separate_api():
     @web.post("/analyze", status_code=202)
     def enqueue_analysis(item: dict, authorization: str = Header("")):
         """A finished song's analysis, for one from before there was any:
-        {task_id, webhook_url, gains: {stem: gain}}. Only that task's own
-        stems are read."""
+        {task_id, webhook_url, gains: {stem: gain}, upgrade?: true}. Only that
+        task's own stems are read."""
         import re
 
         authorized(authorization)
@@ -1530,7 +1533,9 @@ def separate_api():
             if isinstance(given.get(name), (int, float)) and 0 < given[name] <= 1
         }
         stems = {name: f"stems/{task_id}/{name}.mp3" for name in STEMS}
-        analyze_job.spawn(task_id, webhook_url, stems, gains)
+        # Only passed when true, for containers from before a deploy.
+        upgrade = {"upgrade": True} if item.get("upgrade") is True else {}
+        analyze_job.spawn(task_id, webhook_url, stems, gains, **upgrade)
         return {"task_id": task_id, "status": "queued"}
 
     return web

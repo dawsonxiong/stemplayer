@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
-import { fetchAnalysis } from "~/lib/analysis";
+import { fetchAnalysis, upgradeAnalysis } from "~/lib/analysis";
+import { ANALYSIS_VERSION } from "~/lib/analysis-schema";
 import { beatTimes } from "~/lib/beats";
 import { usePlayerStore } from "~/lib/store";
 
@@ -19,11 +20,18 @@ export function useSongAnalysis(audioEngine: AudioEngine | null) {
   useEffect(() => {
     if (!taskId || !ready) return;
     const controller = new AbortController();
+    const forThisSong = (found: Awaited<ReturnType<typeof fetchAnalysis>>) => {
+      // Only for the song it was asked for.
+      if (found && usePlayerStore.getState().taskId === taskId) {
+        usePlayerStore.getState().setAnalysis(found);
+      }
+    };
     fetchAnalysis(taskId, controller.signal)
       .then((found) => {
-        // Only for the song it was asked for.
-        if (found && usePlayerStore.getState().taskId === taskId) {
-          usePlayerStore.getState().setAnalysis(found);
+        forThisSong(found);
+        // Analysed before sections: the beats play now, sections follow.
+        if (found && found.version < ANALYSIS_VERSION) {
+          return upgradeAnalysis(taskId, controller.signal).then(forThisSong);
         }
       })
       .catch((err: unknown) => {

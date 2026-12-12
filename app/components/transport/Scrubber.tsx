@@ -6,6 +6,7 @@ import { formatTime } from "~/lib/utils/format";
 import { overviewLevels } from "~/lib/analysis";
 import { seekNear } from "~/lib/seek";
 import { OVERVIEW_CURVE, type Analysis } from "~/lib/analysis-schema";
+import { playableSections, sectionIndexAt, sectionName, toggleSectionLoop } from "~/lib/sections";
 
 interface ScrubberProps {
   audioEngine: AudioEngine | null;
@@ -50,6 +51,8 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
   const setLiveLoaded = usePlayerStore((s) => s.setLiveLoaded);
   const overview = usePlayerStore((s) => s.analysis?.overview);
   const path = useMemo(() => (overview ? overviewPath(overview) : null), [overview]);
+  const analysis = usePlayerStore((s) => s.analysis);
+  const sections = useMemo(() => playableSections(analysis), [analysis]);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const [isSeeking, setIsSeeking] = useState(false);
@@ -138,8 +141,20 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
     [currentTime, duration, seekTo],
   );
 
+  // Double-click loops the section under the pointer.
+  const handleDoubleClick = useCallback(
+    (e: React.MouseEvent) => {
+      if (!trackRef.current || !audioEngine || sections.length === 0) return;
+      const rect = trackRef.current.getBoundingClientRect();
+      const time = ((e.clientX - rect.left) / rect.width) * audioEngine.duration;
+      toggleSectionLoop(audioEngine, sections[sectionIndexAt(sections, time)]);
+    },
+    [audioEngine, sections],
+  );
+
   const pct = (t: number) => (duration > 0 ? (t / duration) * 100 : 0);
   const progress = pct(currentTime);
+  const sectionNow = sectionIndexAt(sections, currentTime);
 
   return (
     // The visible track is 6px; the hit area around it is a comfortable 24px.
@@ -151,7 +166,7 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(currentTime)}
-      aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}${buffering ? ", buffering" : ""}`}
+      aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}${sectionNow >= 0 ? `, ${sectionName(sections, sectionNow).toLowerCase()}` : ""}${buffering ? ", buffering" : ""}`}
       aria-busy={buffering}
       className="group touch-target flex h-6 min-w-0 flex-1 cursor-pointer items-center rounded-full select-none"
       style={{ touchAction: "none" }}
@@ -160,6 +175,7 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onKeyDown={handleKeyDown}
+      onDoubleClick={handleDoubleClick}
     >
       {path ? (
         <div className="relative h-full w-full">
@@ -190,6 +206,20 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
           >
             <path d={path} fill="currentColor" />
           </svg>
+          {/* Each section, named on hover, with a hairline gap where it starts. */}
+          {sections.map((section, i) => (
+            <span
+              key={section.start}
+              title={`${sectionName(sections, i)} · ${formatTime(section.start)}`}
+              className="absolute inset-y-0"
+              style={{
+                left: `${pct(section.start)}%`,
+                width: `${pct(section.end - section.start)}%`,
+              }}
+            >
+              {i > 0 && <span className="absolute inset-y-0 left-0 w-px bg-raised" />}
+            </span>
+          ))}
           <div className="absolute inset-y-0 w-px bg-ink" style={{ left: `${progress}%` }} />
         </div>
       ) : (
