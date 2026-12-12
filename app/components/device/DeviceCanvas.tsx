@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { OrbitControls, ContactShadows, useGLTF } from "@react-three/drei";
+import { OrbitControls, ContactShadows, PerformanceMonitor, useGLTF } from "@react-three/drei";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -366,12 +366,30 @@ export default function DeviceCanvas({
     };
   }, []);
 
+  // Rendering stops while the device is scrolled out of view: on a phone the
+  // controls below it fill the screen, and the auto-rotate kept the GPU busy
+  // for nothing.
+  const box = useRef<HTMLDivElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Sharpest on high-density screens, stepping down to 1× when a GPU can't
+  // hold the frame rate, and back up when it recovers.
+  const [maxDpr, setMaxDpr] = useState(2);
+
   return (
     // The ground shadow darkens the transparent canvas, so a hard canvas edge
     // shows as a seam against the page. The canvas overflows its box
     // downwards and fades out in that overflow. It sits under the controls
     // that follow it (they stack above), so the overflow never blocks them.
     <div
+      ref={box}
       className="device-touch relative z-0 w-full"
       style={{
         // Starts above the scene's box, so the box begins at the ceiling.
@@ -383,7 +401,8 @@ export default function DeviceCanvas({
     >
       <Canvas
         camera={{ position: CAMERA_START, fov: FOV }}
-        dpr={[1, 2]}
+        dpr={[1, maxDpr]}
+        frameloop={onScreen ? "always" : "never"}
         // No shadow map: the ground shadow is <ContactShadows>, and self-
         // shadowing only added acne lines along the groove lips (plus a 2048²
         // depth texture, ~16 MB of GPU memory).
@@ -398,6 +417,10 @@ export default function DeviceCanvas({
         aria-label="3D Stem Player. Drag a groove to set a stem's level, tap the centre button to play or pause, hold it to turn the device off."
         role="img"
         onCreated={({ gl }) => {
+          // Only Clear uses transmission, and its frosting blurs what's behind
+          // it anyway, so half resolution looks the same at a quarter of the
+          // fill cost.
+          gl.transmissionResolutionScale = 0.5;
           gl.domElement.addEventListener(
             "webglcontextlost",
             () => {
@@ -428,6 +451,12 @@ export default function DeviceCanvas({
           onHoldStem={onHoldStem}
         />
 
+        <PerformanceMonitor
+          onDecline={() => setMaxDpr((d) => Math.max(1, d - 0.5))}
+          onIncline={() => setMaxDpr((d) => Math.min(2, d + 0.5))}
+          flipflops={3}
+          onFallback={() => setMaxDpr(1)}
+        />
         <GroundShadow />
         <ReadySignal onReady={onReady} />
         <ExtendedFrame />
@@ -605,6 +634,10 @@ function GroundShadow() {
         blur={1.9}
         far={1.2}
         resolution={800}
+        // Nothing on the device moves, only the camera, so the shadow is
+        // drawn once (twice, for safety) rather than every frame: each draw
+        // is a depth pass of the whole model plus two blur passes.
+        frames={2}
         color="#8a7e6e"
       />
     </group>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef } from "react";
 import { STEMS, type StemName } from "~/lib/constants";
 import { audibleLevels, setPower, setStemIsolated } from "~/lib/mix";
 import { setStemLevel } from "~/lib/effects";
@@ -19,29 +19,26 @@ export function Device({ audioEngine }: DeviceProps) {
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const volumes = usePlayerStore((s) => s.volumes);
   const isolated = usePlayerStore((s) => s.isolated);
-  const [amplitudes, setAmplitudes] = useState<Record<StemName, number>>({
+  // Each stem's loudness, written in place every frame and read by the 3D
+  // scene's own frame loop. Held in a ref, not state: setting state here
+  // re-rendered the whole 3D tree 60 times a second while a song played.
+  const amplitudes = useRef<Record<StemName, number>>({
     vocals: 0,
     drums: 0,
     bass: 0,
     other: 0,
-  });
+  }).current;
 
-  // Update amplitudes from analyser data each frame
   useAnimationFrame(
     useCallback(() => {
       if (!audioEngine) return;
-      const next: Record<string, number> = {};
       for (const name of stemNames) {
         const data = audioEngine.getAnalyserData(name);
-        if (data.length === 0) {
-          next[name] = 0;
-          continue;
-        }
-        const avg = data.reduce((a, b) => a + b, 0) / data.length / 255;
-        next[name] = avg;
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i];
+        amplitudes[name] = data.length ? sum / data.length / 255 : 0;
       }
-      setAmplitudes(next as Record<StemName, number>);
-    }, [audioEngine]),
+    }, [audioEngine, amplitudes]),
     isPlaying && status === "ready",
   );
 
