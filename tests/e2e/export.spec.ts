@@ -55,9 +55,15 @@ async function open(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Export" }).click();
 }
 
-async function exportAs(page: Page, kind: "Mix" | "Loop" | "Stems"): Promise<{ name: string; bytes: Uint8Array }> {
+async function exportAs(
+  page: Page,
+  kind: "Mix" | "Loop" | "Stems",
+): Promise<{ name: string; bytes: Uint8Array }> {
   const download = page.waitForEvent("download", { timeout: 60_000 });
-  await page.getByRole("group", { name: "Export" }).getByRole("button", { name: kind, exact: true }).click();
+  await page
+    .getByRole("group", { name: "Export" })
+    .getByRole("button", { name: kind, exact: true })
+    .click();
   const file = await download;
   const path = await file.path();
   return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(path)) };
@@ -123,7 +129,8 @@ function firstHit(bytes: Uint8Array): number {
   const channels = view.getUint16(22, true);
   const frames = view.getUint32(40, true) / 2 / channels;
   let peak = 0;
-  for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(view.getInt16(44 + 2 * channels * i, true)));
+  for (let i = 0; i < frames; i++)
+    peak = Math.max(peak, Math.abs(view.getInt16(44 + 2 * channels * i, true)));
   for (let i = 0; i < frames; i++) {
     if (Math.abs(view.getInt16(44 + 2 * channels * i, true)) > peak / 2) return i / RATE;
   }

@@ -61,7 +61,10 @@ export function ExportMenu({ audioEngine }: { audioEngine: AudioEngine | null })
       if (kind === "stems") {
         const stems = await renderStems(settings, { signal: controller.signal, onProgress });
         const entries = (Object.entries(stems) as [StemName, Float32Array[]][]).map(
-          ([stem, channels]) => ({ name: `${name} - ${stem}.wav`, data: encodeWav(channels, EXPORT_RATE) }),
+          ([stem, channels]) => ({
+            name: `${name} - ${stem}.wav`,
+            data: encodeWav(channels, EXPORT_RATE),
+          }),
         );
         save(new Blob(zipParts(entries), { type: "application/zip" }), `${name} - stems.zip`);
       } else {

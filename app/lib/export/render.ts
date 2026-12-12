@@ -123,7 +123,11 @@ async function prepareStems(
       const from = Math.max(0, Math.round(region.start * EXPORT_RATE));
       const to = Math.min(decoded[0].length, Math.round(region.end * EXPORT_RATE));
       const length = Math.max(1, to - from);
-      buffer = new AudioBuffer({ length: 2 * length, numberOfChannels: 2, sampleRate: EXPORT_RATE });
+      buffer = new AudioBuffer({
+        length: 2 * length,
+        numberOfChannels: 2,
+        sampleRate: EXPORT_RATE,
+      });
       for (let c = 0; c < 2; c++) {
         const part = decoded[c]!.subarray(from, to);
         buffer.copyToChannel(part, c, 0);
