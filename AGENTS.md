@@ -42,6 +42,8 @@ Effects are per stem and set on the device, as on the real one: E (or the Effect
 - The `<audio>` fallback (`?worklet=0`) has only the reverb.
 - LEDs: at 0 none light. A bipolar effect (filter, crush, pump) lights out from the middle of the four: up to two toward the rim in cyan above 0, toward the hub in magenta below. The others fill from the hub in cyan. The shader takes them as `uFx*` uniforms in `DeviceCanvas.tsx`.
 
+Export (the footer's Export: Mix, Loop, Stems) renders the song as it's set to play, faster than real time, to 16-bit WAV (`app/lib/export/`). It decodes each stem as the player does (`mpg123-decoder`, the encoder delay cut), runs the same `StemFx` on it at the same beat positions, then the same graph in an `OfflineAudioContext`: volume, reverb send, speed, the pitch shifter (its latency cut), loudness gain and limiter, capped at -1 dBFS. A loop renders twice and keeps the second pass, so its echoes and reverb wrap round. Stems leave out the volumes and the limiter, and are scaled together if one would peak past -1 dBFS, so they still add up; they go in a stored ZIP (`zip.ts`). The real-time recorder (Record, `.webm`) stays.
+
 Pitch: the Key row (or - and =) transposes the song −6 to +6 semitones and shows where it takes the analysed key (`A maj → B♭ maj · 11B → 6B`). Keep pitch (K) holds the pitch when the speed changes. Tapping the key picks the song's key by hand, kept per song in localStorage (`stemplayer:key:<taskId>`).
 
 - The shifter is Signalsmith Stretch (`signalsmith-stretch`, WASM in its own AudioWorklet) in live-input mode, between the bus and reverb and the master (`app/lib/audio/shifter.ts`). Its shift is `transpose − 12·log2(rate)` with keep pitch, else `transpose` (`app/lib/key.ts`).

@@ -37,7 +37,7 @@ const LIVE_RESUME_SECONDS = 1;
  *  <audio> elements play it, so they're read and set this much later. Kept
  *  in step with DEFAULT_ENCODER_DELAY in live-decoder.worker.ts, which the
  *  main thread can't import without bundling the decoder. */
-const ENCODER_DELAY = 1105;
+export const ENCODER_DELAY = 1105;
 const MEDIA_DELAY_SECONDS = ENCODER_DELAY / LIVE_RATE;
 /** How long a finished song's files may take to start before the <audio>
  *  elements play them instead. */
@@ -131,6 +131,9 @@ export class AudioEngine {
    *  fallback where the worklet player can't run. */
   mode: "media" | "live" | "files" = "media";
   /** Called when playback reaches the end of the track. */
+  /** The song's stem files and their stored gains, once known: what export
+   *  renders from. */
+  private _files: { stems: Record<string, string>; gains: Record<string, number> } | null = null;
   onEnded: (() => void) | null = null;
   /** Called when live playback runs out of audio, and when it carries on. */
   onBuffering: ((buffering: boolean) => void) | null = null;
@@ -199,6 +202,7 @@ export class AudioEngine {
     gains: Record<string, number> = {},
     { keepMix = false } = {},
   ): Promise<void> {
+    this._files = { stems: urls, gains };
     if (workletSupported()) {
       try {
         await this.loadFiles(urls, gains, { keepMix });
@@ -306,6 +310,8 @@ export class AudioEngine {
    *  `autoplay` it has started by then. Rejects if the stream fails before
    *  a byte arrives, or another song is loaded first. */
   async loadLive(session: LiveSession, { autoplay }: { autoplay: boolean }): Promise<void> {
+    // Its files come with "ready" (completeLive).
+    this._files = null;
     const live = this.newPlayer(session);
     const tell = (message: ToDecoder, transfer: Transferable[] = []) =>
       live.worker.postMessage(message, transfer);
@@ -564,6 +570,7 @@ export class AudioEngine {
    *  throughout. Rejects if a file can't be had, for the caller to fall
    *  back to `handOver`. */
   async completeLive(load: { stems: Record<string, string>; gains?: Record<string, number> }) {
+    this._files = { stems: load.stems, gains: load.gains ?? {} };
     const live = this.live;
     if (!live || !live.session) return;
     const { session, worker } = live;
@@ -656,6 +663,7 @@ export class AudioEngine {
   /** Switches from live playback to the finished files, at the same place
    *  and with the same mix: the fallback when the stream can't be completed. */
   async handOver(load: { stems: Record<string, string>; gains?: Record<string, number> }) {
+    this._files = { stems: load.stems, gains: load.gains ?? {} };
     await this.switchTo(() => this.load(load.stems, load.gains, { keepMix: true }));
   }
 
@@ -864,6 +872,18 @@ export class AudioEngine {
 
   private applyPitch(): void {
     this.shifter?.set(shiftFor(this.pitch.transpose, this.speed, this.pitch.keepPitch));
+  }
+
+  get files(): { stems: Record<string, string>; gains: Record<string, number> } | null {
+    return this._files;
+  }
+
+  get loudnessGainDb(): number {
+    return this.loudnessDb;
+  }
+
+  get beatGrid(): Float64Array | null {
+    return this.grid;
   }
 
   get recorder(): MixRecorder | null {
