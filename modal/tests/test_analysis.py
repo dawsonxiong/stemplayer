@@ -313,3 +313,24 @@ def test_short_or_gridless_songs_have_no_sections():
 def test_segment_cuts_where_features_change():
     features = np.concatenate([np.zeros((8, 3)), np.full((16, 3), 3.0), np.zeros((8, 3))])
     assert analysis.segment(features) == [0, 8, 24, 32]
+
+
+
+def two_part_chroma():
+    """Verse, chorus, verse, chorus, 8 bars each, every bar its own chord
+    within its part, the same in both parts' repeats."""
+    rng = np.random.default_rng(2)
+    verse, chorus = rng.random((8, 12)), rng.random((8, 12))
+    chroma = np.vstack([verse, chorus, verse, chorus])
+    return chroma / np.linalg.norm(chroma, axis=1, keepdims=True)
+
+
+def test_recurrence_links_bars_of_the_same_part():
+    found = analysis.recurrence(two_part_chroma())
+    assert (found == found.T).all() and not found.diagonal().any()
+    # Each bar repeats the bar 16 on (the edges, whose 4-bar context runs
+    # past the song, aside); few links run from a verse to a chorus.
+    assert sum(found[i, i + 16] for i in range(12)) == 12
+    across = found[:8, 8:16].sum() + found[16:24, 24:].sum() + found[:8, 24:].sum() + found[8:16, 16:24].sum()
+    assert across <= 4
+

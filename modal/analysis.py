@@ -363,9 +363,11 @@ def loudness(mix: np.ndarray, samplerate: int) -> dict | None:
 
 
 # ---- sections --------------------------------------------------------------
-# Cut on bar lines where what's playing changes, then named by how loud and
-# full each part is. No model: per-bar features from the stems, and dynamic
-# programming over them (docs/research/other-platforms.md §6).
+# Cut on bar lines where what's playing changes, then named by how loud
+# and full each part is and which parts repeat. No model:
+# per-bar features from the stems, and dynamic programming over them
+# (docs/research/other-platforms.md §6). Measured on the Harmonix Set's
+# annotations: docs/research/sections-set.md, scripts/sections-eval.py.
 
 # What each cut costs, in squared units of change (below): a section has to
 # differ from its neighbours by more than this to be its own.
@@ -373,11 +375,21 @@ SECTION_CUT_COST = 8.0
 MIN_SECTION_BARS = 4
 # Lengths that aren't whole phrases pay extra (the last section doesn't).
 OFF_PHRASE_COST = {8: 0.0, 4: 2.0, 1: 6.0}
-# Two sections whose bar-by-bar harmony lines up this well are the same
-# part played again; the loudest such part is the chorus. On Rolling in the
-# Deep its three choruses matched at 0.97–1.0, every other pair 0.80–0.96
-# (pre-choruses matched each other at 0.99, but sit 2.5 dB lower).
+# The chorus is the loudest part played more than once. Two sections are
+# that part if their bar-by-bar harmony lines up this well (on Rolling in
+# the Deep its three choruses matched at 0.97–1.0, every other pair
+# 0.80–0.96)...
 SAME_PART = 0.97
+# ...or, failing that (distorted guitars flatten harmony until every pair of
+# sections matches at 0.85–0.97), if this share of their bars repeat each
+# other: each bar's harmony over the next STRUCTURE_BARS bars, less the
+# song's average, matched with its nearest STRUCTURE_NEIGHBOURS share of
+# bars, both ways (after Serrà et al. 2012). The lowest share whose loudest
+# part is under CHORUS_SHARE of the song, so that a song on one chord loop
+# splits into its parts.
+STRUCTURE_BARS = 4
+STRUCTURE_NEIGHBOURS = 0.06
+SAME_PART_SHARES = (0.5, 0.6, 0.7, 0.8, 0.9)
 # The chorus is at most this share of a song's bars.
 CHORUS_SHARE = 0.6
 # A bar this far under the song's loudest is silence.
@@ -506,6 +518,25 @@ def bar_features(
     return np.concatenate(columns, 1), levels
 
 
+def recurrence(chroma: np.ndarray) -> np.ndarray:
+    """[bars, bars] 1 where two bars, at least 3 apart, are among each
+    other's nearest in harmony over STRUCTURE_BARS bars."""
+    n = len(chroma)
+    heard = np.linalg.norm(chroma, axis=1) > 0
+    centred = chroma - chroma[heard].mean(0) if heard.any() else chroma
+    padded = np.vstack([centred, np.repeat(centred[-1:], STRUCTURE_BARS, 0)])
+    context = np.concatenate([padded[k : k + n] for k in range(STRUCTURE_BARS)], 1)
+    context /= np.maximum(np.linalg.norm(context, axis=1, keepdims=True), 1e-9)
+    similar = context @ context.T
+    near = np.abs(np.arange(n)[:, None] - np.arange(n)[None, :]) < 3
+    similar[near] = -np.inf
+    k = max(2, round(STRUCTURE_NEIGHBOURS * n))
+    nearest = np.argsort(-similar, 1)[:, :k]
+    found = np.zeros((n, n))
+    found[np.repeat(np.arange(n), k), nearest.ravel()] = 1
+    return found * found.T
+
+
 def _off_phrase(length: int) -> float:
     for whole, cost in OFF_PHRASE_COST.items():
         if length % whole == 0:
@@ -625,6 +656,25 @@ def loudest_tier(spans: list[tuple[int, int]], level: list[float], among: list[i
     return rest[:tier] if best_gap >= gap_db else []
 
 
+def _groups(open_: list[int], linked: Callable[[int, int], bool]) -> list[list[int]]:
+    """`open_` joined wherever `linked`, keeping the groups of two or more."""
+    parent = {i: i for i in open_}
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    for k, i in enumerate(open_):
+        for j in open_[k + 1 :]:
+            if linked(i, j):
+                parent[root(j)] = root(i)
+    groups: dict[int, list[int]] = {}
+    for i in open_:
+        groups.setdefault(root(i), []).append(i)
+    return [g for g in groups.values() if len(g) >= 2]
+
+
 def chorus_sections(
     spans: list[tuple[int, int]],
     level: list[float],
@@ -632,37 +682,48 @@ def chorus_sections(
     musical: slice,
     open_: list[int],
 ) -> list[int]:
-    """Which of `open_` are the chorus: of the parts played more than once
-    (sections whose harmony matches, SAME_PART), the loudest, if it's louder
-    than the song's typical section. A song on one chord loop matches all
-    over: then the loudest tier within it, by 1 dB or more. With no repeats,
-    the loudest tier of all, by 1.5 dB or more."""
-    if chroma is not None and len(open_) >= 2:
-        bars = chroma[musical]
-        parent = {i: i for i in open_}
+    """Which of `open_` are the chorus: the loudest part played more than
+    once (SAME_PART, else SAME_PART_SHARES), if it's louder than the song's
+    typical section and at most CHORUS_SHARE of it. With no such part, the
+    loudest tier of all, by 1.5 dB or more."""
+    weights = np.array([b - a for a, b in spans], float)
+    if chroma is None or len(open_) < 2:
+        return loudest_tier(spans, level, open_, 1.5)
+    bars = chroma[musical]
+    middle = float(np.median(np.repeat(level, weights.astype(int))))
 
-        def root(i: int) -> int:
-            while parent[i] != i:
-                i = parent[i]
-            return i
+    def loudness(group: list[int]) -> float:
+        return float(np.average([level[i] for i in group], weights=weights[group]))
 
-        for k, i in enumerate(open_):
-            for j in open_[k + 1 :]:
-                (a, b), (c, d) = spans[i], spans[j]
-                if same_part(bars[a:b], bars[c:d]) >= SAME_PART:
-                    parent[root(j)] = root(i)
-        groups: dict[int, list[int]] = {}
-        for i in open_:
-            groups.setdefault(root(i), []).append(i)
-        weights = np.array([b - a for a, b in spans], float)
-        middle = float(np.median(np.repeat(level, weights.astype(int))))
-        repeated = [g for g in groups.values() if len(g) >= 2]
-        if repeated:
-            loudest = max(repeated, key=lambda g: np.average([level[i] for i in g], weights=weights[g]))
-            if np.average([level[i] for i in loudest], weights=weights[loudest]) > middle:
-                if weights[loudest].sum() <= CHORUS_SHARE * weights.sum():
-                    return loudest
-                return loudest_tier(spans, level, loudest, 1.0)
+    def chorus(groups: list[list[int]]) -> list[int] | None:
+        if not groups:
+            return None
+        loudest = max(groups, key=loudness)
+        if loudness(loudest) > middle and weights[loudest].sum() <= CHORUS_SHARE * weights.sum():
+            return loudest
+        return None
+
+    def matches(i: int, j: int) -> bool:
+        (a, b), (c, d) = spans[i], spans[j]
+        return same_part(bars[a:b], bars[c:d]) >= SAME_PART
+
+    found = chorus(_groups(open_, matches))
+    if found:
+        return found
+    repeats = recurrence(bars)
+
+    def shared(i: int, j: int) -> float:
+        (a, b), (c, d) = spans[i], spans[j]
+        block = repeats[a:b, c:d]
+        return (block.any(1).sum() + block.any(0).sum()) / (b - a + d - c)
+
+    for share in SAME_PART_SHARES:
+        groups = _groups(open_, lambda i, j, share=share: shared(i, j) >= share)
+        if not groups:
+            break
+        found = chorus(groups)
+        if found:
+            return found
     return loudest_tier(spans, level, open_, 1.5)
 
 

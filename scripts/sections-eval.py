@@ -11,6 +11,11 @@ production, runs `sections` on them as `analyze` does, and prints the table.
 - Chorus: of the time we call chorus, the share annotated as one (P), and of
   the annotated chorus, the share we call chorus (R), at 0.5 s steps.
 
+An upload can start a little earlier or later than the annotated audio
+(silence trimmed, a longer fade-in): each song is scored at the fixed offset,
+within ±MAX_OFFSET s, that lines our boundaries up best, and the offset is
+printed. A song that needs a big one is probably a different edit.
+
 A song is looked up by its YouTube link through /api/link, which answers with
 the cached task without splitting it again; one that isn't cached is skipped.
 Stems are kept in --cache, so later runs only re-score.
@@ -31,7 +36,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "modal"))
 
-import analysis  # noqa: E402
+import analysis
 
 SAMPLERATE = 44100
 ENCODER_DELAY = 1105  # modal/tests/test_encoder_delay.py
@@ -39,15 +44,21 @@ STEMS = ("vocals", "drums", "bass", "other")
 HEADERS = {"user-agent": "stemplayer-sections-eval", "content-type": "application/json"}
 HARMONIX = "https://raw.githubusercontent.com/urinieto/harmonixset/master/dataset/segments/{}.txt"
 TOLERANCE = 3.0
+MAX_OFFSET = 10.0
 
 
 def reference_songs() -> list[tuple[str, str, str]]:
-    """(title, YouTube id, Harmonix file) from the doc's table."""
+    """(title, link, Harmonix file) from the doc's table, whose link is a
+    YouTube id or an Apple Music song link."""
     songs = []
     for line in (ROOT / "docs/research/sections-set.md").read_text().splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) >= 3 and re.fullmatch(r"`[\w-]{11}`", cells[1]) and re.fullmatch(r"`\d{4}_\w+`", cells[2]):
-            songs.append((cells[0], cells[1].strip("`"), cells[2].strip("`")))
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or not re.fullmatch(r"\d{4}_\w+", cells[3]):
+            continue
+        link = cells[2]
+        if re.fullmatch(r"[\w-]{11}", link):
+            link = f"https://www.youtube.com/watch?v={link}"
+        songs.append((cells[0], link, cells[3]))
     return songs
 
 
@@ -57,11 +68,11 @@ def request(url: str, body: dict | None = None) -> dict:
         return json.load(r)
 
 
-def fetch(base: str, youtube: str, cache: Path) -> tuple[dict[str, np.ndarray], dict] | None:
-    folder = cache / youtube
+def fetch(base: str, url: str, cache: Path) -> tuple[dict[str, np.ndarray], dict] | None:
+    folder = cache / re.sub(r"\W+", "_", url.split("://")[-1])[-60:]
     meta_file = folder / "meta.json"
     if not (meta_file.exists() and all((folder / f"{s}.f32").exists() for s in STEMS)):
-        link = request(f"{base}/api/link", {"url": f"https://www.youtube.com/watch?v={youtube}"})
+        link = request(f"{base}/api/link", {"url": url})
         if not link.get("cached"):
             return None
         task = link["taskId"]
@@ -99,21 +110,37 @@ def label_at(spans: list[tuple[float, float, str]], t: float) -> str:
     return next((label for start, end, label in spans if start <= t < end), "")
 
 
-def score(found: list[dict], truth: list[tuple[float, str]], duration: float) -> dict[str, int]:
-    ours = [s["start"] for s in found[1:] if s["start"] < duration - 1]
-    theirs = [t for t, _ in truth[1:-1]]
+def boundary_hits(ours: list[float], theirs: list[float]) -> int:
     used: set[int] = set()
     for t in theirs:
         gaps = [(abs(o - t), k) for k, o in enumerate(ours) if k not in used]
         if gaps and min(gaps)[0] <= TOLERANCE:
             used.add(min(gaps)[1])
+    return len(used)
+
+
+def best_offset(found: list[dict], truth: list[tuple[float, str]]) -> float:
+    """The shift of the annotation onto our clock that lines up the most
+    boundaries; the smallest such shift on a tie."""
+    ours = [s["start"] for s in found[1:]]
+    theirs = [t for t, _ in truth[1:-1]]
+    shifts = np.arange(-MAX_OFFSET, MAX_OFFSET + 0.05, 0.1)
+    hits = [boundary_hits(ours, [t + d for t in theirs]) for d in shifts]
+    best = max(hits)
+    return float(min((abs(d), d) for d, h in zip(shifts, hits) if h == best)[1])
+
+
+def score(found: list[dict], truth: list[tuple[float, str]], duration: float) -> dict[str, int]:
+    ours = [s["start"] for s in found[1:] if s["start"] < duration - 1]
+    theirs = [t for t, _ in truth[1:-1]]
+    hits = boundary_hits(ours, theirs)
     grid = np.arange(0, duration, 0.5)
     truth_spans = [(t, truth[i + 1][0] if i + 1 < len(truth) else duration, label) for i, (t, label) in enumerate(truth)]
     our_spans = [(s["start"], s["end"], s["label"]) for s in found]
     is_chorus = np.array([label_at(truth_spans, t).startswith("chorus") for t in grid])
     called = np.array([label_at(our_spans, t) == "chorus" for t in grid])
     return {
-        "hits": len(used),
+        "hits": hits,
         "ours": len(ours),
         "theirs": len(theirs),
         "both": int((is_chorus & called).sum()),
@@ -133,21 +160,23 @@ def main() -> None:
     args = parser.parse_args()
 
     total: dict[str, int] = {}
-    print("| Song | Boundaries P | R | Chorus P | R | Sections |\n|---|---|---|---|---|---|")
-    for title, youtube, harmonix in reference_songs():
-        got = fetch(args.base, youtube, args.cache)
+    print("| Song | Offset | Boundaries P | R | Chorus P | R | Sections |\n|---|---|---|---|---|---|---|")
+    for title, url, harmonix in reference_songs():
+        got = fetch(args.base, url, args.cache)
         if got is None:
-            print(f"| {title} | not cached, skipped | | | | |")
+            print(f"| {title} | not cached, skipped | | | | | |")
             continue
         stems, meta = got
         duration = min(meta["duration"], stems["drums"].shape[1] / SAMPLERATE)
         found = analysis.sections(stems, SAMPLERATE, meta["bars"], duration)
-        s = score(found, annotation(harmonix), duration)
+        truth = annotation(harmonix)
+        offset = best_offset(found, truth)
+        s = score(found, [(t + offset, label) for t, label in truth], duration)
         for k, v in s.items():
             total[k] = total.get(k, 0) + v
         names = " ".join(f["label"] for f in found)
         print(
-            f"| {title} | {ratio(s['hits'], s['ours'])} | {ratio(s['hits'], s['theirs'])} "
+            f"| {title} | {offset:+.1f} s | {ratio(s['hits'], s['ours'])} | {ratio(s['hits'], s['theirs'])} "
             f"| {ratio(s['both'], s['called'])} | {ratio(s['both'], s['chorus'])} | {names} |"
         )
     if total:
