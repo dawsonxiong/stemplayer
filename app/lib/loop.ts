@@ -14,11 +14,11 @@ import { usePlayerStore } from "./store";
 
 const MIN_LOOP_SECONDS = 0.25;
 
-function clearLoop(audioEngine: AudioEngine) {
+export function clearLoop(audioEngine: AudioEngine | null) {
   const store = usePlayerStore.getState();
   store.setLoop({ start: null, end: null });
   store.setBeatLoop(null);
-  audioEngine.setLoop(null, null);
+  audioEngine?.setLoop(null, null);
 }
 
 /** A loop by hand: one press sets the in point, the next sets the out point,

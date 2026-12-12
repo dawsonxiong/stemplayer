@@ -5,16 +5,12 @@ import { preload } from "react-dom";
 import { Device } from "~/components/device/Device";
 import { ColorPicker } from "~/components/device/ColorPicker";
 import { DeviceIcon } from "~/components/device/DeviceIcon";
-import {
-  LoopLength,
-  KeyControl,
-  LoudnessControl,
-  MasterVolume,
-} from "~/components/device/MasterVolume";
+import { LoopLength, KeyControl, MasterVolume } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { TempoKey } from "~/components/transport/TempoKey";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
+import { ResetEverything } from "~/components/transport/ResetEverything";
 import { setPower } from "~/lib/mix";
 import { EffectsPanel } from "~/components/effects/EffectsPanel";
 import { UploadZone } from "~/components/upload/UploadZone";
@@ -25,6 +21,7 @@ import { LedDots } from "~/components/ui/LedDots";
 import { useKeyboardShortcuts } from "~/hooks/useKeyboardShortcuts";
 import { usePitch } from "~/hooks/usePitch";
 import { useSongAnalysis } from "~/hooks/useSongAnalysis";
+import { useSavedEffects } from "~/hooks/useSavedEffects";
 import { usePlayerStore, type Source, type Stage } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { trackDetails } from "~/lib/utils/format";
@@ -108,6 +105,7 @@ export function Home() {
   useKeyboardShortcuts(audioEngine);
   useSongAnalysis(audioEngine);
   usePitch(audioEngine);
+  useSavedEffects();
 
   /** Splits a song from a file or a link, then loads its stems. */
   const split = useCallback(
@@ -556,7 +554,6 @@ export function Home() {
             <div className="panel-in flex w-full flex-col gap-3">
               <LoopLength audioEngine={audioEngine} />
               <MasterVolume audioEngine={audioEngine} />
-              <LoudnessControl />
               <SpeedControl audioEngine={audioEngine} />
               <KeyControl />
             </div>
@@ -602,6 +599,7 @@ export function Home() {
               <button type="button" onClick={handleNewTrack} className="btn-secondary">
                 Load another song
               </button>
+              <ResetEverything audioEngine={audioEngine} />
               <KeyboardShortcuts />
             </footer>
           )}
