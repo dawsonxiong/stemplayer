@@ -1,0 +1,19 @@
+docs/research/analysis-set.md
+  s_05fb1d3c0bf0e3::t_448af887371aab 3,12-15,19,21-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ae122743e956dc8ae8d39fb1b0cad9eb552852c",
+  "prompts": {},
+  "sessions": {
+    "s_05fb1d3c0bf0e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d8f88d78-a784-453c-a9fd-0b286750a7bd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
