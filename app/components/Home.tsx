@@ -8,6 +8,7 @@ import { DeviceIcon } from "~/components/device/DeviceIcon";
 import { LoopLength, KeyControl, MasterVolume } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { TempoKey } from "~/components/transport/TempoKey";
+import { ExportMenu } from "~/components/transport/ExportMenu";
 import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
 import { SpeedControl } from "~/components/transport/SpeedControl";
 import { SectionControl } from "~/components/transport/SectionControl";
@@ -604,6 +605,7 @@ export function Home() {
                 Load another song
               </button>
               <ResetEverything audioEngine={audioEngine} />
+              <ExportMenu audioEngine={audioEngine} />
               <KeyboardShortcuts />
             </footer>
           )}
