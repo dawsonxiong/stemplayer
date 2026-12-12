@@ -177,7 +177,8 @@ export class AudioEngine {
   prime(): void {
     this.preferredRate ??= LIVE_RATE;
     const ctx = this.getContext();
-    if (ctx.state === "suspended") void ctx.resume();
+    // Safari's is "interrupted" rather than "suspended" when it won't start.
+    if (ctx.state !== "running") void ctx.resume();
     try {
       const session = (navigator as Navigator_).audioSession;
       if (session) session.type = "playback";
@@ -487,6 +488,14 @@ export class AudioEngine {
         } else this.fromPlayer(live, m);
       };
       failed.then(() => {}, reject);
+      // A song opened without a tap (a link, a reload) has a context the
+      // browser won't run until one, and the node only primes while it runs.
+      // Don't wait: Play starts the context, and the node buffers until
+      // enough is decoded, as it does after running out.
+      if (!autoplay) {
+        const ctx = this.getContext();
+        if (ctx.state !== "running") resolve();
+      }
     });
     if (this.live !== live) throw new ReplacedError();
     node.port.onmessage = (event: MessageEvent<FromPlayerNode>) =>
@@ -667,7 +676,7 @@ export class AudioEngine {
 
   play(): void {
     const ctx = this.getContext();
-    if (ctx.state === "suspended") ctx.resume();
+    if (ctx.state !== "running") void ctx.resume();
 
     if (this.live) {
       // As a media element does, play from the end starts over.
@@ -885,7 +894,15 @@ export class AudioEngine {
   get heardTime(): number {
     const live = this.live;
     const ctx = this.ctx;
-    if (!live || !ctx || !live.playing || live.buffering) return this.currentTime;
+    if (!live) {
+      // The <audio> elements: their clock already allows for the output, so
+      // only the shifter's hold-back is left to take off while they play.
+      const first = this.stems.values().next().value;
+      const playing = first?.audio && !first.audio.paused;
+      const held = playing ? (this.shifter?.latency ?? 0) * this.speed : 0;
+      return Math.max(0, this.currentTime - held);
+    }
+    if (!ctx || !live.playing || live.buffering) return this.currentTime;
     const latency = (ctx.outputLatency || ctx.baseLatency || 0) + (this.shifter?.latency ?? 0);
     const at = ctx.currentTime - latency;
     const reports = live.reports;

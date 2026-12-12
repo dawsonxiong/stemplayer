@@ -528,15 +528,15 @@ export function Home() {
             // A song opened from its link: no title until the stems arrive.
             <LoadingStems />
           ) : busy ? (
-            <p className="text-body text-ink-muted">Loading your song…</p>
+            <p className="text-center text-body text-ink-muted lg:text-left">Loading your song…</p>
           ) : (
-            <h2 className="font-display text-display text-balance text-ink">
+            <h2 className="text-center font-display text-display text-balance text-ink lg:text-left">
               Split any song into vocals, drums, bass and everything else.
             </h2>
           )}
 
           {status === "ready" && !isOn && (
-            <p className="text-body text-ink-muted">
+            <p className="text-center text-body text-ink-muted lg:text-left">
               The device is off. Hold its centre button for a second, or{" "}
               <button
                 type="button"
@@ -565,13 +565,13 @@ export function Home() {
           <ProcessingSteps />
 
           {status === "error" && errorMessage && (
-            <div className="flex flex-col items-start gap-3">
+            <div className="flex flex-col items-center gap-3 text-center lg:items-start lg:text-left">
               <p role="alert" className="text-body text-balance text-magenta-ink">
                 {errorMessage}
               </p>
               {/* A failure is a fork: run it again, or go back for another
                   song. The form and history wait behind the second. */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3 lg:justify-start">
                 {canRetry && (
                   <button
                     type="button"
@@ -614,7 +614,12 @@ export function Home() {
 /** A reopened song's one quick load, in the device loader's LED dots. */
 function LoadingStems({ className = "" }: { className?: string }) {
   return (
-    <p role="status" className={`flex items-center gap-3 text-caption text-ink-muted ${className}`}>
+    // Centred on phones, under the centred device and title; at the start of
+    // the controls column on wide screens.
+    <p
+      role="status"
+      className={`flex items-center justify-center gap-3 text-caption text-ink-muted lg:justify-start ${className}`}
+    >
       <LedDots />
       Loading stems…
     </p>

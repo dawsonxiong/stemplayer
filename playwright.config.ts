@@ -29,6 +29,28 @@ export default defineConfig({
         },
       },
     },
+    // Safari's and Firefox's engines, on request (BROWSERS=all): CI runs
+    // Chromium only.
+    ...(process.env.BROWSERS === "all"
+      ? [
+          {
+            name: "webkit",
+            use: { ...devices["Desktop Safari"] },
+          },
+          {
+            name: "firefox",
+            use: {
+              ...devices["Desktop Firefox"],
+              launchOptions: {
+                firefoxUserPrefs: {
+                  "media.autoplay.default": 0,
+                  "webgl.disabled": true,
+                },
+              },
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: `pnpm build && pnpm exec vite preview --port ${PORT} --strictPort`,
