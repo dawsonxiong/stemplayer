@@ -1,0 +1,21 @@
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_4e284e7b85b511 531,533,539,568,574,617-622
+app/components/upload/UploadZone.tsx
+  s_9f2a4b8e4339d6::t_26904c452e6a3b 298-302,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "826c5e06d71593ee586f1c5dc5ed088f72c71d8e",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "unknown"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
