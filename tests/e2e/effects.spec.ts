@@ -11,6 +11,9 @@ test("effects mode sets each stem's step of the picked effect", async ({ page })
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.getByRole("button", { name: "Play" }).click();
+  // A beat loop, so the 10 s song can't end on a slow machine.
+  await expect(page.getByText(/ · 120 BPM/)).toBeVisible();
+  await page.keyboard.press("l");
 
   // W picks echo and goes into effects mode.
   await page.keyboard.press("w");

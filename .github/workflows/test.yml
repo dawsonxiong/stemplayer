@@ -58,6 +58,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+      # The runner has no sound card. Chromium fakes one; Firefox and WebKit
+      # need a device to run their audio clock, so give them a silent one.
+      - run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+          pactl set-default-sink silent
       - run: pnpm exec playwright test --project=${{ matrix.browser }}
         env:
           CI: "1"
