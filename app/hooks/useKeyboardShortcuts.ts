@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { cycleLoop, resizeLoop, toggleLoop } from "~/lib/loop";
 import { jumpBar } from "~/lib/seek";
+import { jumpChorus, jumpSection } from "~/lib/sections";
 import { stepTranspose, toggleKeepPitch } from "~/lib/pitch";
 import { selectFx, toggleEffects } from "~/lib/effects";
 import { FX_NAMES } from "~/lib/audio/dsp/steps";
@@ -155,6 +156,18 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
       if (fxIndex >= 0 && !e.shiftKey) {
         e.preventDefault();
         selectFx(FX_NAMES[fxIndex]!, audioEngine);
+        return;
+      }
+
+      // J and ; — the section before or after; C — the next chorus
+      if (e.key === "j" || e.key === "J" || e.key === ";") {
+        e.preventDefault();
+        jumpSection(audioEngine, e.key === ";" ? 1 : -1);
+        return;
+      }
+      if (e.key === "c" || e.key === "C") {
+        e.preventDefault();
+        jumpChorus(audioEngine);
         return;
       }
 

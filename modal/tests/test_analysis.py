@@ -248,3 +248,89 @@ def test_smoothing_places_beats_between_frames():
     # A tempo change is followed, not averaged over.
     jump = np.concatenate([true[:32], true[31] + np.arange(1, 33) * 60 / 90])
     assert np.allclose(analysis.smooth_beats(jump)[30:34], jump[30:34], atol=0.002)
+
+
+# ---- sections ----------------------------------------------------------------
+
+BAR = 2.0  # 120 BPM, four beats
+
+
+def structured_song(sr=22050, plan=(("intro", 8), ("verse", 16), ("chorus", 8), ("verse", 16), ("chorus", 8), ("outro", 8))):
+    """Stems of a song laid out as `plan`: the intro and outro are chords
+    alone, verses add soft drums, bass and a voice, choruses are everything
+    6 dB up on other chords."""
+    rng = np.random.default_rng(1)
+    bar = int(BAR * sr)
+    total = sum(n for _, n in plan) * bar
+    stems = {name: np.zeros(total, np.float32) for name in ("vocals", "drums", "bass", "other")}
+    t = np.arange(bar) / sr
+    beat = bar // 4
+    kick = np.sin(2 * np.pi * 60 * t[:beat]) * np.exp(-t[:beat] * 30)
+    hat = rng.standard_normal(beat // 8) * np.exp(-np.arange(beat // 8) / 200)
+    at = 0
+    for label, n in plan:
+        loud = 2.0 if label == "chorus" else 1.0
+        roots = (57, 60, 64) if label == "chorus" else (48, 52, 55)
+        for _ in range(n):
+            seg = slice(at, at + bar)
+            if label == "silence":
+                at += bar
+                continue
+            stems["other"][seg] = 0.1 * loud * sum(np.sin(2 * np.pi * note_freq(m) * t) for m in roots)
+            if label in ("verse", "chorus"):
+                drums = np.zeros(bar)
+                for k in range(4):
+                    drums[k * beat : (k + 1) * beat] += 0.5 * kick
+                    drums[k * beat + beat // 2 : k * beat + beat // 2 + hat.size] += 0.2 * hat
+                stems["drums"][seg] = loud * drums
+                stems["bass"][seg] = 0.3 * loud * np.sin(2 * np.pi * note_freq(roots[0] - 24) * t)
+                stems["vocals"][seg] = 0.2 * loud * np.sin(2 * np.pi * note_freq(roots[2] + 12) * t)
+            at += bar
+    return {k: v[None, :] for k, v in stems.items()}, sr, [i * BAR for i in range(total // bar)], total / sr
+
+
+def test_sections_of_a_structured_song():
+    stems, sr, bars, duration = structured_song()
+    found = analysis.sections(stems, sr, bars, duration)
+    assert [s["label"] for s in found] == ["intro", "verse", "chorus", "verse", "chorus", "outro"]
+    assert [s["bars"] for s in found] == [8, 16, 8, 16, 8, 8]
+    assert found[0]["start"] == 0 and found[-1]["end"] == duration
+
+
+def test_sections_mark_silence_at_the_ends():
+    stems, sr, bars, duration = structured_song(plan=(("silence", 2), ("verse", 8), ("chorus", 8), ("silence", 2)))
+    found = analysis.sections(stems, sr, bars, duration)
+    assert found[0]["label"] == "start" and found[0]["bars"] == 2
+    assert found[-1]["label"] == "end" and found[-1]["bars"] == 2
+
+
+def test_short_or_gridless_songs_have_no_sections():
+    stems, sr, bars, duration = structured_song(plan=(("verse", 6),))
+    assert analysis.sections(stems, sr, bars, duration) == []
+    assert analysis.sections(stems, sr, [], duration) == []
+
+
+def test_segment_cuts_where_features_change():
+    features = np.concatenate([np.zeros((8, 3)), np.full((16, 3), 3.0), np.zeros((8, 3))])
+    assert analysis.segment(features) == [0, 8, 24, 32]
+
+
+
+def two_part_chroma():
+    """Verse, chorus, verse, chorus, 8 bars each, every bar its own chord
+    within its part, the same in both parts' repeats."""
+    rng = np.random.default_rng(2)
+    verse, chorus = rng.random((8, 12)), rng.random((8, 12))
+    chroma = np.vstack([verse, chorus, verse, chorus])
+    return chroma / np.linalg.norm(chroma, axis=1, keepdims=True)
+
+
+def test_recurrence_links_bars_of_the_same_part():
+    found = analysis.recurrence(two_part_chroma())
+    assert (found == found.T).all() and not found.diagonal().any()
+    # Each bar repeats the bar 16 on (the edges, whose 4-bar context runs
+    # past the song, aside); few links run from a verse to a chorus.
+    assert sum(found[i, i + 16] for i in range(12)) == 12
+    across = found[:8, 8:16].sum() + found[16:24, 24:].sum() + found[:8, 24:].sum() + found[8:16, 16:24].sum()
+    assert across <= 4
+

@@ -8,6 +8,8 @@ const SHORTCUTS: [string, string][] = [
   ["Space", "Play or pause"],
   ["← →", "Seek"],
   ["⇧ ← →", "Back or on a bar"],
+  ["J ;", "Previous or next section"],
+  ["C", "Next chorus"],
   ["1–4", "Mute a stem"],
   ["⇧ 1–4", "Isolate a stem"],
   ["5–8", "All, karaoke, acapella, rhythm"],

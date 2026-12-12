@@ -1,5 +1,5 @@
 """What the player knows about a song besides its stems: its beats and bars,
-key, loudness, and an overview of each stem for the scrubber.
+key, loudness, sections, and an overview of each stem for the scrubber.
 
 Measured on the separated stems, before they're stored 6 dB down, so its
 times are the stems' own: the player cuts LAME's encoder delay so that its
@@ -18,7 +18,7 @@ from typing import Callable
 
 import numpy as np
 
-VERSION = 1
+VERSION = 2
 BEATS_PER_BAR = 4
 
 # Beats and downbeats in seconds, from a [samples, channels] mix.
@@ -70,6 +70,13 @@ def analyze(
     except Exception as e:
         out["loudness"] = None
         errors["loudness"] = repr(e)[:300]
+
+    out["sections"] = []
+    if out["bars"]:
+        try:
+            out["sections"] = sections(stems, samplerate, out["bars"], duration)
+        except Exception as e:
+            errors["sections"] = repr(e)[:300]
 
     out["overview"] = overview(stems)
     if errors:
@@ -353,6 +360,399 @@ def loudness(mix: np.ndarray, samplerate: int) -> dict | None:
         "peakDb": round(peak_db, 2),
         "gainDb": round(float(gain), 2),
     }
+
+
+# ---- sections --------------------------------------------------------------
+# Cut on bar lines where what's playing changes, then named by how loud
+# and full each part is and which parts repeat. No model:
+# per-bar features from the stems, and dynamic programming over them
+# (docs/research/other-platforms.md §6). Measured on the Harmonix Set's
+# annotations: docs/research/sections-set.md, scripts/sections-eval.py.
+
+# What each cut costs, in squared units of change (below): a section has to
+# differ from its neighbours by more than this to be its own.
+SECTION_CUT_COST = 8.0
+MIN_SECTION_BARS = 4
+# Lengths that aren't whole phrases pay extra (the last section doesn't).
+OFF_PHRASE_COST = {8: 0.0, 4: 2.0, 1: 6.0}
+# The chorus is the loudest part played more than once. Two sections are
+# that part if their bar-by-bar harmony lines up this well (on Rolling in
+# the Deep its three choruses matched at 0.97–1.0, every other pair
+# 0.80–0.96)...
+SAME_PART = 0.97
+# ...or, failing that (distorted guitars flatten harmony until every pair of
+# sections matches at 0.85–0.97), if this share of their bars repeat each
+# other: each bar's harmony over the next STRUCTURE_BARS bars, less the
+# song's average, matched with its nearest STRUCTURE_NEIGHBOURS share of
+# bars, both ways (after Serrà et al. 2012). The lowest share whose loudest
+# part is under CHORUS_SHARE of the song, so that a song on one chord loop
+# splits into its parts.
+STRUCTURE_BARS = 4
+STRUCTURE_NEIGHBOURS = 0.06
+SAME_PART_SHARES = (0.5, 0.6, 0.7, 0.8, 0.9)
+# The chorus is at most this share of a song's bars.
+CHORUS_SHARE = 0.6
+# A bar this far under the song's loudest is silence.
+SILENT_DB = 40.0
+# How far each feature moves when the music changes noticeably.
+UNIT_LEVEL_DB = 6.0
+UNIT_DRUM_BAND_DB = 9.0
+UNIT_FLUX = 0.5
+UNIT_CHROMA = 0.35
+UNIT_OCTAVE = 0.5
+FEATURE_FLOOR_DB = 30.0
+DRUM_BANDS = ((20, 150), (150, 2000), (5000, 16000))
+
+
+def _frames(mono: np.ndarray, size: int, hop: int, each: Callable[[np.ndarray], np.ndarray]):
+    """`each` on the power spectra of `mono`'s frames, a few hundred frames
+    at a time so a long song's spectrogram is never held whole."""
+    window = np.hanning(size).astype(np.float32)
+    count = max(0, 1 + (mono.size - size) // hop)
+    out = []
+    for first in range(0, count, 256):
+        starts = range(first * hop, min(count, first + 256) * hop, hop)
+        chunk = np.stack([mono[s : s + size] for s in starts]) * window
+        out.append(each(np.abs(np.fft.rfft(chunk, axis=1)) ** 2))
+    centres = (np.arange(count) * hop + size / 2) if count else np.zeros(0)
+    return (np.concatenate(out) if out else np.zeros((0, 1))), centres
+
+
+def _per_bar(values: np.ndarray, frame_bar: np.ndarray, n: int) -> np.ndarray:
+    """The mean of each bar's frames, for [frames, ...] values."""
+    flat = values.reshape(len(values), -1)
+    sums = np.zeros((n, flat.shape[1]))
+    np.add.at(sums, frame_bar, flat)
+    counts = np.bincount(frame_bar, minlength=n)[:, None]
+    return (sums / np.maximum(counts, 1)).reshape((n,) + values.shape[1:])
+
+
+def _db(power: np.ndarray) -> np.ndarray:
+    return 10 * np.log10(np.maximum(power, 1e-12))
+
+
+def _floored(db: np.ndarray) -> np.ndarray:
+    return np.maximum(db, db.max() - FEATURE_FLOOR_DB) if db.size else db
+
+
+def bar_features(
+    stems: dict[str, np.ndarray], samplerate: int, edges: np.ndarray
+) -> tuple[np.ndarray, dict[str, np.ndarray]]:
+    """[bars, features] scaled to units of change, and for naming the
+    sections each bar's level in dB (mix and per stem) and its pitch classes
+    ("chroma", unit vectors)."""
+    n = len(edges) - 1
+    mono = {name: (a.mean(0) if a.ndim == 2 else a).astype(np.float32) for name, a in stems.items()}
+    cuts = np.round(edges * samplerate).astype(int)
+    levels: dict[str, np.ndarray] = {}
+    for name, m in mono.items():
+        squares = np.concatenate([[0.0], np.cumsum(m.astype(np.float64) ** 2)])
+        a, b = np.clip(cuts[:-1], 0, m.size), np.clip(cuts[1:], 0, m.size)
+        levels[name] = _db((squares[b] - squares[a]) / np.maximum(b - a, 1))
+    levels["mix"] = _db(sum(10 ** (levels[k] / 10) for k in mono))
+
+    def bar_of(centres: np.ndarray) -> np.ndarray:
+        return np.clip(np.searchsorted(edges, centres / samplerate, side="right") - 1, 0, n - 1)
+
+    columns = [_floored(levels[k])[:, None] / UNIT_LEVEL_DB for k in sorted(mono)]
+
+    drums = mono.get("drums")
+    if drums is not None:
+        size, hop = 2048, 1024
+        freqs = np.fft.rfftfreq(size, 1 / samplerate)
+        masks = [(freqs >= lo) & (freqs < hi) for lo, hi in DRUM_BANDS]
+        # 24 log-spaced bands for the onset flux, which a few broad bands
+        # would smear.
+        band_of = np.clip(np.digitize(np.log2(np.maximum(freqs, 20) / 20), np.linspace(0, 10, 24)), 0, 23)
+
+        def drum_frame(power: np.ndarray) -> np.ndarray:
+            bands = np.stack([power[:, m].sum(1) for m in masks], 1)
+            coarse = np.stack([power[:, band_of == i].sum(1) for i in range(24)], 1)
+            return np.concatenate([bands, np.log1p(coarse * 1e3)], 1)
+
+        values, centres = _frames(drums, size, hop, drum_frame)
+        if len(values):
+            frame_bar = bar_of(centres)
+            bands = _per_bar(values[:, :3], frame_bar, n)
+            columns += [_floored(_db(bands[:, i]))[:, None] / UNIT_DRUM_BAND_DB for i in range(3)]
+            flux = np.concatenate([[0.0], np.maximum(np.diff(values[:, 3:], axis=0), 0).sum(1)])
+            busy = _per_bar(flux, frame_bar, n)
+            typical = np.median(busy[busy > 0]) if np.any(busy > 0) else 1.0
+            columns.append(np.minimum(busy / typical, 4)[:, None] / UNIT_FLUX)
+
+    tonal = [mono[k] for k in ("other", "vocals") if k in mono]
+    if tonal:
+        size, hop = 8192, 4096
+        freqs = np.fft.rfftfreq(size, 1 / samplerate)
+        midi = np.full(freqs.size, -1)
+        audible = freqs > 1
+        midi[audible] = np.round(12 * np.log2(freqs[audible] / 440.0)).astype(int) + 69
+        bins = np.nonzero((midi >= LOW_NOTE) & (midi < HIGH_NOTE))[0]
+        pcs = midi[bins] % 12
+
+        def chroma_frame(power: np.ndarray) -> np.ndarray:
+            return np.stack([power[:, bins][:, pcs == pc].mean(1) for pc in range(12)], 1)
+
+        values, centres = _frames(np.sum(tonal, axis=0), size, hop, chroma_frame)
+        if len(values):
+            per_bar = np.sqrt(_per_bar(values, bar_of(centres), n))
+            norms = np.linalg.norm(per_bar, axis=1, keepdims=True)
+            levels["chroma"] = np.where(norms > 0, per_bar / np.maximum(norms, 1e-12), 0)
+            columns.append(levels["chroma"] / UNIT_CHROMA)
+
+    if "other" in mono:
+        size, hop = 2048, 1024
+        freqs = np.fft.rfftfreq(size, 1 / samplerate)
+
+        def centroid_frame(power: np.ndarray) -> np.ndarray:
+            return np.stack([power @ freqs, power.sum(1)], 1)
+
+        values, centres = _frames(mono["other"], size, hop, centroid_frame)
+        if len(values):
+            sums = _per_bar(values, bar_of(centres), n)
+            heard = sums[:, 1] > 0
+            octaves = np.log2(np.maximum(sums[:, 0], 1e-9) / np.maximum(sums[:, 1], 1e-12) / 1000)
+            fill = np.median(octaves[heard]) if np.any(heard) else 0.0
+            columns.append(np.where(heard, octaves, fill)[:, None] / UNIT_OCTAVE)
+
+    return np.concatenate(columns, 1), levels
+
+
+def recurrence(chroma: np.ndarray) -> np.ndarray:
+    """[bars, bars] 1 where two bars, at least 3 apart, are among each
+    other's nearest in harmony over STRUCTURE_BARS bars."""
+    n = len(chroma)
+    heard = np.linalg.norm(chroma, axis=1) > 0
+    centred = chroma - chroma[heard].mean(0) if heard.any() else chroma
+    padded = np.vstack([centred, np.repeat(centred[-1:], STRUCTURE_BARS, 0)])
+    context = np.concatenate([padded[k : k + n] for k in range(STRUCTURE_BARS)], 1)
+    context /= np.maximum(np.linalg.norm(context, axis=1, keepdims=True), 1e-9)
+    similar = context @ context.T
+    near = np.abs(np.arange(n)[:, None] - np.arange(n)[None, :]) < 3
+    similar[near] = -np.inf
+    k = max(2, round(STRUCTURE_NEIGHBOURS * n))
+    nearest = np.argsort(-similar, 1)[:, :k]
+    found = np.zeros((n, n))
+    found[np.repeat(np.arange(n), k), nearest.ravel()] = 1
+    return found * found.T
+
+
+def _off_phrase(length: int) -> float:
+    for whole, cost in OFF_PHRASE_COST.items():
+        if length % whole == 0:
+            return cost
+    return 0.0
+
+
+def segment(features: np.ndarray) -> list[int]:
+    """Where to cut [bars, features] into sections: each section costs its
+    bars' squared distance from its mean, plus SECTION_CUT_COST, plus the
+    off-phrase cost for its length. Returns bar indices from 0 to n."""
+    n = len(features)
+    if n < 2 * MIN_SECTION_BARS:
+        return [0, n]
+    s1 = np.vstack([np.zeros(features.shape[1]), np.cumsum(features, 0)])
+    s2 = np.concatenate([[0.0], np.cumsum((features**2).sum(1))])
+    best = np.full(n + 1, np.inf)
+    best[0] = 0.0
+    back = np.zeros(n + 1, dtype=int)
+    for j in range(MIN_SECTION_BARS, n + 1):
+        starts = np.arange(0, j - MIN_SECTION_BARS + 1)
+        starts = starts[np.isfinite(best[starts])]
+        if starts.size == 0:
+            continue
+        length = j - starts
+        spread = (s2[j] - s2[starts]) - ((s1[j] - s1[starts]) ** 2).sum(1) / length
+        phrase = np.zeros(len(starts)) if j == n else np.array([_off_phrase(m) for m in length])
+        total = best[starts] + spread + SECTION_CUT_COST + phrase
+        k = int(np.argmin(total))
+        best[j], back[j] = total[k], starts[k]
+    cuts = [n]
+    while cuts[-1] > 0:
+        cuts.append(int(back[cuts[-1]]))
+    return cuts[::-1]
+
+
+def label_sections(cuts: list[int], levels: dict[str, np.ndarray], musical: slice) -> list[str]:
+    """A name for each section between `cuts`, from its levels against the
+    song's: intro, verse, chorus, break, instrumental or outro."""
+    mix = levels["mix"][musical]
+    typical = float(np.median(mix))
+    spans = list(zip(cuts, cuts[1:]))
+    level = [float(np.mean(mix[a:b])) for a, b in spans]
+
+    def ref(name: str) -> float | None:
+        if name not in levels:
+            return None
+        found = float(np.percentile(levels[name][musical], 90))
+        # A stem that never really plays (an a cappella's drums) says nothing.
+        return found if found > typical - 25 else None
+
+    drums_ref, vocals_ref = ref("drums"), ref("vocals")
+
+    def stem_level(name: str, a: int, b: int) -> float:
+        return float(np.mean(levels[name][musical][a:b]))
+
+    # What each section is on its own: quiet or without drums, a break;
+    # without the voice in a song that has one, instrumental.
+    labels: list[str | None] = [None] * len(spans)
+    for i, (a, b) in enumerate(spans):
+        no_drums = drums_ref is not None and stem_level("drums", a, b) < drums_ref - 18
+        sung = vocals_ref is None or stem_level("vocals", a, b) >= vocals_ref - 15
+        if no_drums or level[i] <= typical - 3:
+            labels[i] = "break"
+        elif not sung:
+            labels[i] = "instrumental"
+    # Everything before the first full, sung section is the intro, and
+    # everything after the last one the outro.
+    full = [i for i, label in enumerate(labels) if label is None]
+    if full:
+        for i in range(full[0]):
+            labels[i] = "intro"
+        for i in range(full[-1] + 1, len(spans)):
+            labels[i] = "outro"
+
+    open_ = [i for i, label in enumerate(labels) if label in (None, "instrumental")]
+    for i in chorus_sections(spans, level, levels.get("chroma"), musical, open_):
+        labels[i] = "chorus"
+    return [label or "verse" for label in labels]
+
+
+def merge_sections(cuts: list[int], labels: list[str]) -> tuple[list[int], list[str]]:
+    """Neighbours with the same name made one, except verses: a verse and
+    the pre-chorus after it are both "verse", and the cut between them is
+    worth keeping."""
+    keep_cuts, keep_labels = [cuts[0]], []
+    for label, end in zip(labels, cuts[1:]):
+        if keep_labels and label == keep_labels[-1] and label != "verse":
+            keep_cuts[-1] = end
+        else:
+            keep_labels.append(label)
+            keep_cuts.append(end)
+    return keep_cuts, keep_labels
+
+
+def same_part(x: np.ndarray, y: np.ndarray) -> float:
+    """How well two sections' bar-by-bar pitch classes line up: the shorter
+    slid along the longer a bar at a time, the best mean cosine."""
+    if len(x) > len(y):
+        x, y = y, x
+    return max(float(np.mean(np.sum(x * y[o : o + len(x)], 1))) for o in range(len(y) - len(x) + 1))
+
+
+def loudest_tier(spans: list[tuple[int, int]], level: list[float], among: list[int], gap_db: float) -> list[int]:
+    """The sections above the biggest drop in level, if it's `gap_db` or
+    more and leaves at most 60% of the song's bars above it."""
+    rest = sorted(among, key=lambda i: -level[i])
+    total = spans[-1][1] - spans[0][0]
+    best_gap, tier, bars_above = 0.0, 0, 0
+    for k in range(1, len(rest)):
+        bars_above += spans[rest[k - 1]][1] - spans[rest[k - 1]][0]
+        if bars_above > CHORUS_SHARE * total:
+            break
+        gap = level[rest[k - 1]] - level[rest[k]]
+        if gap > best_gap:
+            best_gap, tier = gap, k
+    return rest[:tier] if best_gap >= gap_db else []
+
+
+def _groups(open_: list[int], linked: Callable[[int, int], bool]) -> list[list[int]]:
+    """`open_` joined wherever `linked`, keeping the groups of two or more."""
+    parent = {i: i for i in open_}
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            i = parent[i]
+        return i
+
+    for k, i in enumerate(open_):
+        for j in open_[k + 1 :]:
+            if linked(i, j):
+                parent[root(j)] = root(i)
+    groups: dict[int, list[int]] = {}
+    for i in open_:
+        groups.setdefault(root(i), []).append(i)
+    return [g for g in groups.values() if len(g) >= 2]
+
+
+def chorus_sections(
+    spans: list[tuple[int, int]],
+    level: list[float],
+    chroma: np.ndarray | None,
+    musical: slice,
+    open_: list[int],
+) -> list[int]:
+    """Which of `open_` are the chorus: the loudest part played more than
+    once (SAME_PART, else SAME_PART_SHARES), if it's louder than the song's
+    typical section and at most CHORUS_SHARE of it. With no such part, the
+    loudest tier of all, by 1.5 dB or more."""
+    weights = np.array([b - a for a, b in spans], float)
+    if chroma is None or len(open_) < 2:
+        return loudest_tier(spans, level, open_, 1.5)
+    bars = chroma[musical]
+    middle = float(np.median(np.repeat(level, weights.astype(int))))
+
+    def loudness(group: list[int]) -> float:
+        return float(np.average([level[i] for i in group], weights=weights[group]))
+
+    def chorus(groups: list[list[int]]) -> list[int] | None:
+        if not groups:
+            return None
+        loudest = max(groups, key=loudness)
+        if loudness(loudest) > middle and weights[loudest].sum() <= CHORUS_SHARE * weights.sum():
+            return loudest
+        return None
+
+    def matches(i: int, j: int) -> bool:
+        (a, b), (c, d) = spans[i], spans[j]
+        return same_part(bars[a:b], bars[c:d]) >= SAME_PART
+
+    found = chorus(_groups(open_, matches))
+    if found:
+        return found
+    repeats = recurrence(bars)
+
+    def shared(i: int, j: int) -> float:
+        (a, b), (c, d) = spans[i], spans[j]
+        block = repeats[a:b, c:d]
+        return (block.any(1).sum() + block.any(0).sum()) / (b - a + d - c)
+
+    for share in SAME_PART_SHARES:
+        groups = _groups(open_, lambda i, j, share=share: shared(i, j) >= share)
+        if not groups:
+            break
+        found = chorus(groups)
+        if found:
+            return found
+    return loudest_tier(spans, level, open_, 1.5)
+
+
+def sections(stems: dict[str, np.ndarray], samplerate: int, bars: list[float], duration: float) -> list[dict]:
+    """[{start, end, label, bars}] covering the song, cut on its bar lines.
+    Silence before the music is "start" and after it "end"."""
+    edges = np.array([b for b in bars if b < duration] + [duration], float)
+    if len(edges) < 2 * MIN_SECTION_BARS + 1:
+        return []
+    features, levels = bar_features(stems, samplerate, edges)
+    heard = np.nonzero(levels["mix"] > levels["mix"].max() - SILENT_DB)[0]
+    if heard.size == 0:
+        return []
+    first, last = int(heard[0]), int(heard[-1]) + 1
+    musical = slice(first, last)
+    cuts = segment(features[musical])
+    cuts, labels = merge_sections(cuts, label_sections(cuts, levels, musical))
+    cuts = [c + first for c in cuts]
+
+    out = []
+    if first > 0:
+        out.append(("start", 0, first))
+    out += [(label, a, b) for label, a, b in zip(labels, cuts, cuts[1:])]
+    if last < len(edges) - 1:
+        out.append(("end", last, len(edges) - 1))
+    return [
+        {"start": round(float(edges[a]), 3), "end": round(float(edges[b]), 3), "label": label, "bars": b - a}
+        for label, a, b in out
+    ]
 
 
 # ---- overview --------------------------------------------------------------
