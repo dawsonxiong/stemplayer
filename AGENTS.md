@@ -1,15 +1,15 @@
 # stemplayer
 
-A browser replica of the Stem Player device. Upload a song, it's separated into 4 stems (vocals, drums, bass, other) by Demucs on a serverless GPU, and you mix them in real time by dragging LED sliders on a photorealistic circular device.
+A browser replica of the Stem Player device. Upload a song, it's separated into 4 stems (vocals, drums, bass, other) by a Mel-Band RoFormer and Demucs on a serverless GPU, and you mix them in real time by dragging LED sliders on a photorealistic circular device.
 
 Read `PLAN.md` for the full build plan and component specs, and `docs/handoff.md` for the performance work: stemsep, R2 job records, stem gains, GPU prewarm, link downloads on Google Cloud, live playback, and how it was all measured.
 
-Data flow: upload → R2 (presigned PUT) → `/api/separate` → Modal GPU (Demucs) → webhook → job record in R2 → client polls `/api/status` → `/api/stems` serves stem URLs → Web Audio API.
+Data flow: upload → R2 (presigned PUT) → `/api/separate` → Modal GPU (RoFormer + Demucs) → webhook → job record in R2 → client polls `/api/status` → `/api/stems` serves stem URLs → Web Audio API.
 
 Live playback (behind flags, off by default) plays a song while it's still being separated. It races the flow above and never replaces it:
 
 - The browser opens `GET /api/live/<taskId>` as it posts `/api/separate` with `live: true`. The Worker passes `live` to Modal only when the `LIVE_PLAYBACK` var is `"on"`, and answers `{ live }`.
-- Modal's `_Live` (`modal/app.py`) opens a WebSocket to `{webhook origin}/api/live/<taskId>/ingest`, authed with `x-webhook-secret`, and sends each stem's MP3 as LAME makes it (`StreamingMP3(on_data=…)`), then `END` with the gains before the upload. It never blocks the encoders; if the relay can't be reached the job carries on and logs `timings.live_error`.
+- Modal's `_Live` (`modal/app.py`) opens a WebSocket to `{webhook origin}/api/live/<taskId>/ingest`, authed with `x-webhook-secret`, and sends each stem's MP3 in order as LAME makes it (`ParallelMP3(on_data=…)`), then `END` with the gains before the upload. It never blocks the encoders; if the relay can't be reached the job carries on and logs `timings.live_error`.
 - `LiveRelay` (`worker/live-relay.ts`), a Durable Object per task, holds the frames in memory and streams them to each reader, interleaved by audio time; a reader resumes with `?from=<offsets>&epoch=<n>`. An alarm clears it 2 minutes after the stream ends.
 - The framing is `app/lib/live-protocol.ts`: `u8 type | u8 stem | u32 value | u32 length | payload`, little-endian. Types: `HEADER`, `DATA` (value: byte offset), `STEM_END` (value: length), `END`, `RESET` (value: new epoch, when a song is separated again whole), `ABORT`, `KEEPALIVE`. `_Live` packs the same layout.
 - In the browser, `LiveSession` (`app/lib/audio/live.ts`) reads the stream, `live-decoder.worker.ts` decodes it with `mpg123-decoder` and posts PCM to one AudioWorklet node (`live-processor.ts`) with an output per stem, through the same gain → analyser → bus → master → loudness → limiter graph. `AudioEngine.mode` is `"live"` then; seek, speed, loop and the recorder work in every mode.
@@ -90,7 +90,10 @@ The e2e fixtures are synthetic stems encoded with lameenc as production encodes 
 - Cloudflare Workers — `wrangler.jsonc` points `main` at `worker/index.ts`, which routes `/api/live/<taskId>` and `/api/live/<taskId>/ingest` to the `LIVE` Durable Object (`LiveRelay`, migration `v1`, SQLite-backed but storing nothing) and hands everything else to vinext's `vinext/server/fetch-handler`. Durable Objects must be exported from that file. Route handlers read bindings with `import { env } from "cloudflare:workers"`. wrangler + `@cloudflare/vite-plugin`.
 - `pnpm typecheck` runs `vinext typegen`, which writes `next-env.d.ts` and `.next/types` (`RouteContext<"/api/...">`). Both are generated and gitignored.
 - R2 (`AUDIO_BUCKET`) for uploads, stems and job records (`stems/<taskId>/job.json`, via `app/lib/jobs.server.ts`); KV (`JOBS`) for the stem cache index and rate limits. The bucket's lifecycle rules, set on the bucket rather than in code, expire `stems/` (job records included) after 14 days and `uploads/` after 1.
-- Modal (`modal/app.py`) runs Demucs 4.0.1's `htdemucs` on an A10 through stemsep, a faster runner for it, vendored at `modal/stemsep/` from `dawsonxiong/stemsep`. Don't edit the vendored copy: change stemsep, then run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Its benchmarks and the reasons behind `SEPARATOR_CONFIG` live there.
+- Modal (`modal/app.py`) separates on an A10 through stemsep, vendored at `modal/stemsep/` from `dawsonxiong/stemsep`. Don't edit the vendored copy: change stemsep, then run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Its benchmarks and the reasons behind `SEPARATOR_CONFIG` and `VOCALS_CONFIG` live there.
+  - The vocals come from Kimberley Jensen's Mel-Band RoFormer (MIT checkpoint, baked into the image and checked by sha256; `stemsep/roformer.py`). Demucs 4.0.1's `htdemucs` separates drums and bass from the song without them, and other is what's left, so the stems still add up to the song (`Hybrid`).
+  - The MP3s encode in ~15 s segments on `ENCODER_THREADS` LAMEs, spliced at the bit reservoir into one file (`ParallelMP3`). The encoder delay is still 1105.
+  - Changing the model or the output format means bumping `OUTPUT_VERSION` in `app/lib/stem-cache.ts`.
 - Three.js via `@react-three/fiber` + drei; zustand; framer-motion; aws4fetch; `mpg123-decoder` (WASM MP3 decoding for live playback, in a Worker).
 - Tailwind v4 via `@tailwindcss/vite`. No shadcn/ui.
 - pnpm.

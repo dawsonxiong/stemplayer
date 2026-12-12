@@ -13,6 +13,7 @@ Everything below is merged into `main` and deployed by CI.
   - A weekly workflow proposes yt-dlp bumps.
   - A residential proxy sits between the regions and Apify. It's out of data and won't be topped up for now; see "Open".
   - The processing steps show measured times; the GPU start is ~5 s, not "up to 30 s".
+- **Fifth pass** (2026-12, this branch; stemsep `dawson/stemsep-v2`): RoFormer vocals, parallel MP3 encoding, soxr. See "Fifth pass" below.
 - **Real users, 2026-10-12:** 4 link splits, 2 with live playback. One video (`UGTHKx15WXA`) was refused and a stand-in region got it in 5.2 s, with no Apify. No crashes and no live-playback errors.
 
 Other places:
@@ -117,6 +118,31 @@ Split → all four stems playable in the browser. Medians unless noted; all from
 - **A Media Source Extensions player:** on iPhone (and Playwright's WebKit), MSE audio passed through `createMediaElementSource` reaches Web Audio as silence.
 - **A chunked POST from Modal to the relay:** Cloudflare's edge buffers the whole request body before the Worker runs. WebSocket ingest streams, at ~50 ms from Modal to the browser.
 - **One warm-up call after a deploy:** it only takes the snapshot for one kind of machine.
+
+## Fifth pass (2026-12)
+Measured on an A10 against the job as it ran before: decode, separate, encode, for a 245 s song, warm (stemsep `bench/job.py`, `results/p7/`, README "Fifth pass").
+
+| | whole job | encode tail | first MP3 bytes |
+|---|--:|--:|--:|
+| before: Demucs, one LAME per stem | 3.55 s | 1.10 s | 0.30 s |
+| Demucs, `ParallelMP3` | 2.86 s | 0.28 s | 0.28 s |
+| now: RoFormer vocals + Demucs, `ParallelMP3` | 6.97 s | 0.19 s | 0.94 s |
+
+- **Vocals from a Mel-Band RoFormer.**
+  - On 12 MUSDB18-HQ songs, median SDR: vocals 9.48 → 12.89, other 6.44 → 7.19, drums 7.70 → 8.10, bass 9.02 → 9.26.
+  - It passed the gate for being the default with no toggle: at most 5 s more per job, and first audio within 1.5 s of before.
+  - `OUTPUT_VERSION` is now `mbr-htdemucs-mp3-192`, so songs split before are separated again rather than served from the cache.
+  - A job costs ~0.14¢ more in GPU time. The image is 913 MB bigger.
+- **`ParallelMP3`.**
+  - Each stem is encoded in segments on 8 threads, then spliced at LAME's bit reservoir.
+  - The spliced file is within ±0.01 dB of one encode. The encoder delay is unchanged (1105), so neither the job record nor the live HEADER changed.
+- **soxr.**
+  - `decode` and `_ffmpeg_blocks` decode at the file's own rate and resample with soxr HQ.
+  - `decode_blocks` now streams 48 kHz and mono files instead of decoding them whole, bit-identical to `decode`.
+- **`GrowingFile`** in stemsep. It's a file that `decode_blocks` reads while it's still being written, for separating during an upload; stemplayer doesn't use it yet.
+- **Tried and dropped: `torch.compile` with Inductor's mega-cache in a Volume.**
+  - Warm, it was 0.85 s faster.
+  - Every cold container still spent 67–138 s autotuning in its first call. AOTInductor is the next thing to try.
 
 ## Open
 - **Uploads on slow connections:** the biggest remaining wait (see the table). Options: start separating while the file uploads (chunked presigned PUTs that the job reads as they land), or shrink WAV and FLAC in the browser before sending.

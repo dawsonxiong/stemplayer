@@ -9,7 +9,7 @@ export const SHA256 = /^[0-9a-f]{64}$/;
 
 // Names what produced the stems. Bump it whenever modal/app.py changes the
 // model or output format, so old results stop being served for new uploads.
-const OUTPUT_VERSION = "htdemucs-mp3-192";
+const OUTPUT_VERSION = "mbr-htdemucs-mp3-192";
 
 // A hit this close to deletion would vanish almost at once, so split again.
 export const CACHE_MAX_AGE_MS = (AUTO_DELETE_DAYS - 2) * 86_400_000;
