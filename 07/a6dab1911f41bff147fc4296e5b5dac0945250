@@ -1,0 +1,25 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_c5d632c542fd69 102
+app/app.css
+  s_9f2a4b8e4339d6::t_9bf5e9d7b8a641 177-183
+app/components/transport/LoopButton.tsx
+  s_9f2a4b8e4339d6::t_c38c668140f083 28
+app/components/transport/RecordButton.tsx
+  s_9f2a4b8e4339d6::t_767738809fd161 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "07a6dab1911f41bff147fc4296e5b5dac0945250",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
