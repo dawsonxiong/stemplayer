@@ -1,0 +1,39 @@
+app/components/transport/ExportMenu.tsx
+  s_9f2a4b8e4339d6::t_8ce3c32b3cbe5f 1-150
+app/lib/export/render.ts
+  s_9f2a4b8e4339d6::t_5dc7d5e0c701aa 1-344
+  s_9f2a4b8e4339d6::t_3e4cfccaac1875 345
+app/lib/export/zip.ts
+  s_9f2a4b8e4339d6::t_a1960c8657ed72 38-39
+  s_9f2a4b8e4339d6::t_2020a1e072ecc9 1-37,40-79
+AGENTS.md
+  s_9f2a4b8e4339d6::t_bbbda44ef22d4e 45-46
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_1ba96a9bbb816d 11,608
+app/lib/audio/engine.ts
+  s_9f2a4b8e4339d6::t_1635fea6b72eac 40,134-136,205,313-314,573,666,877-888
+app/lib/export/wav.test.ts
+  s_9f2a4b8e4339d6::t_790a97d60825e9 1-41
+app/lib/export/wav.ts
+  s_9f2a4b8e4339d6::t_d6dcb9fccf21af 1-47
+app/lib/export/zip.test.ts
+  s_9f2a4b8e4339d6::t_0b18e92110535a 1-40
+tests/e2e/export.spec.ts
+  s_9f2a4b8e4339d6::t_ef2a2e4e149d74 1-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fea3137c412f96af3a63ec8e0bce0ee3b0a48618",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
