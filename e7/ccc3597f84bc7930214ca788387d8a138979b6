@@ -1,0 +1,53 @@
+AGENTS.md
+  s_9f2a4b8e4339d6::t_a530ba3c3bb3f0 26,28,30-31
+app/api/analyze/[taskId]/route.ts
+  s_9f2a4b8e4339d6::t_ece677d3f778a8 3,5,12-26,41-47,104-148
+app/components/Home.tsx
+  s_9f2a4b8e4339d6::t_1c4fd340302474 13,556
+app/components/transport/KeyboardShortcuts.tsx
+  s_9f2a4b8e4339d6::t_980926b393139a 11-12
+app/components/transport/Scrubber.tsx
+  s_9f2a4b8e4339d6::t_0663b1beda1e80 9,54-55,144-154,157,169,178,209-222
+app/components/transport/SectionControl.tsx
+  s_9f2a4b8e4339d6::t_eb5a637f132e55 1-68
+app/hooks/useKeyboardShortcuts.ts
+  s_9f2a4b8e4339d6::t_17d6aedbcd705e 5,162-173
+app/hooks/useSongAnalysis.ts
+  s_9f2a4b8e4339d6::t_677159f93a27c0 3-4,23-28,31-34
+app/lib/analysis-schema.ts
+  s_9f2a4b8e4339d6::t_515ee3a5d37915 5-6,26-41,60-62
+app/lib/analysis.ts
+  s_9f2a4b8e4339d6::t_97cfde223df763 46-70
+app/lib/loop.ts
+  s_9f2a4b8e4339d6::t_ca41742336c40d 65-71
+app/lib/sections.test.ts
+  s_9f2a4b8e4339d6::t_dd11ebe30cb953 1-49
+app/lib/sections.ts
+  s_9f2a4b8e4339d6::t_05b45bd24621db 1-116
+modal/analysis.py
+  s_9f2a4b8e4339d6::t_dba87162df870c 2,21,74-80,365-696
+modal/app.py
+  s_9f2a4b8e4339d6::t_10748a674dfc1b 1342-1347,1384-1385,1518-1519,1536-1538
+modal/tests/test_analysis.py
+  s_9f2a4b8e4339d6::t_9bee99a746647a 251-315
+scripts/sections-eval.py
+  s_9f2a4b8e4339d6::t_c8c107e621a3e4 1-163
+tests/e2e/sections.spec.ts
+  s_9f2a4b8e4339d6::t_7c63765efd8920 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e7ccc3597f84bc7930214ca788387d8a138979b6",
+  "prompts": {},
+  "sessions": {
+    "s_9f2a4b8e4339d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "273c585d-42fa-4dd5-9d04-13b25220ec53",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
