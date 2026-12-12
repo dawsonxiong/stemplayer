@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { Fragment, useCallback } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { usePlayerStore } from "~/lib/store";
 import { ControlRow, SliderRow } from "~/components/ui/ControlRow";
@@ -75,11 +75,18 @@ export function KeyControl() {
   const key = songKey(analysisKey, override);
   const shifted = key && transposeKey(key, transpose);
 
-  let reading: string;
-  if (!key) reading = transpose === 0 ? "Original" : `${signed(transpose)} semitones`;
-  else if (transpose === 0) reading = `${shortName(key)} · ${camelot(key)}`;
+  // In pieces that each stay on one line, so a narrow row breaks a reading
+  // after its dot or at an arrow, never inside a key's name.
+  let reading: string[];
+  if (!key) reading = [transpose === 0 ? "Original" : `${signed(transpose)} semitones`];
+  else if (transpose === 0) reading = [`${shortName(key)} ·`, camelot(key)];
   else
-    reading = `${shortName(key)} → ${shortName(shifted!)} · ${camelot(key)} → ${camelot(shifted!)}`;
+    reading = [
+      `${shortName(key)} →`,
+      `${shortName(shifted!)} ·`,
+      `${camelot(key)} →`,
+      camelot(shifted!),
+    ];
 
   return (
     <ControlRow label="Key">
@@ -94,8 +101,15 @@ export function KeyControl() {
         >
           −
         </button>
-        <label className="relative min-w-0 flex-1 cursor-pointer text-center text-caption text-ink tabular-nums">
-          <span aria-live="polite">{reading}</span>
+        <label className="relative min-w-0 flex-1 cursor-pointer text-center text-caption text-ink tabular-nums pointer-coarse:py-3">
+          <span aria-live="polite">
+            {reading.map((piece, i) => (
+              <Fragment key={piece}>
+                {i > 0 && " "}
+                <span className="whitespace-nowrap">{piece}</span>
+              </Fragment>
+            ))}
+          </span>
           {transpose !== 0 && <span className="text-ink-muted"> ({signed(transpose)})</span>}
           {/* Over the reading, unseen: picking the song's key by hand. */}
           <select
@@ -129,7 +143,7 @@ export function KeyControl() {
           onClick={toggleKeepPitch}
           aria-pressed={keepPitch}
           title="Speed changes keep the pitch (K)"
-          className={`shrink-0 rounded-full border border-line px-2.5 py-1 text-caption transition-colors ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+          className={`touch-target shrink-0 rounded-full border border-line px-2.5 py-1 text-caption transition-colors ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
         >
           Keep pitch
         </button>

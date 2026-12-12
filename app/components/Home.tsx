@@ -442,7 +442,9 @@ export function Home() {
   // The device canvas spills below its box so its shadow can fade out;
   // <main> clips that so it never adds a scrollbar.
   return (
-    <main className="relative z-10 flex min-h-screen flex-col overflow-y-clip items-center px-4 pt-5 pb-8 sm:pt-6 sm:pb-12 lg:px-10 lg:pt-8">
+    <main
+      className={`relative z-10 flex min-h-screen flex-col overflow-y-clip items-center px-4 pt-5 sm:pt-6 lg:px-10 lg:pt-8 ${status === "ready" ? "transport-dock-space lg:pb-12" : "pb-8 sm:pb-12"}`}
+    >
       {/* Past the device's sliders and swatches, straight to the song and
           its controls. Shown only while focused. */}
       <a
@@ -465,7 +467,7 @@ export function Home() {
               e.preventDefault();
               handleNewTrack();
             }}
-            className="flex items-center gap-2.5 rounded-row transition-opacity hover:opacity-75 lg:gap-3"
+            className="touch-target flex items-center gap-2.5 rounded-row transition-opacity hover:opacity-75 lg:gap-3"
           >
             <DeviceIcon className="size-8 lg:size-10" />
             {/* "stem" over "player". The space between them isn't drawn in a

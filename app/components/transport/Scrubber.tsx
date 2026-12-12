@@ -153,7 +153,7 @@ export function Scrubber({ audioEngine }: ScrubberProps) {
       aria-valuenow={Math.round(currentTime)}
       aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}${buffering ? ", buffering" : ""}`}
       aria-busy={buffering}
-      className="group relative flex h-6 flex-1 cursor-pointer items-center rounded-full select-none"
+      className="group touch-target flex h-6 min-w-0 flex-1 cursor-pointer items-center rounded-full select-none"
       style={{ touchAction: "none" }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

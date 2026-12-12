@@ -174,6 +174,43 @@
     }
   }
 }
+/* A finger needs ~44 px whatever a control looks like: btn-icon's invisible
+   hit area, for the other small controls (segments, swatches, labels). */
+@utility touch-target {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+/* Stacked (phones, narrow windows), the transport rides at the foot of the
+   screen, so play and the scrubber are in reach wherever the page is
+   scrolled. Beside the device on wide screens it stays in the column. */
+@utility transport-dock {
+  @media (max-width: 63.999rem) {
+    position: fixed;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: 0.75rem;
+    z-index: 30;
+    width: auto;
+    max-width: 24rem;
+    margin-inline: auto;
+  }
+}
+/* Room under the page's last row for the docked transport. */
+@utility transport-dock-space {
+  @media (max-width: 63.999rem) {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
 /* Loop and record beside play: the same size, so the bar's buttons are one
    size and their small icons don't sit in wide empty circles. Phones keep
    btn-icon's 44 px touch area. */
@@ -204,9 +241,11 @@
 }
 
 /* Height of the 3D scene's layout box; the device scales with it. Beside the
-   controls on wide screens it has room to be the biggest thing on the page. */
+   controls on wide screens it has room to be the biggest thing on the page.
+   Stacked, it gives way on short screens (a small phone, a phone on its
+   side) so the controls below aren't screens away. */
 :root {
-  --scene-height: clamp(340px, 45vw, 480px);
+  --scene-height: clamp(260px, min(max(340px, 45vw), 46svh), 480px);
 }
 @media (min-width: 64rem) {
   :root {
@@ -318,6 +357,34 @@ label,
 }
 .slider-input:focus-visible {
   outline-offset: 6px;
+}
+/* On touch screens the track stays 4 px but the input is a finger tall,
+   with a bigger thumb. */
+@media (pointer: coarse) {
+  .slider-input {
+    height: 2.75rem;
+    background-size: 100% 4px;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .slider-input::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+  }
+  .slider-input::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* iOS zooms the page into any field set smaller than 16 px when it takes
+   focus, and leaves it zoomed. */
+@media (pointer: coarse) {
+  input:not([type="range"], [type="file"], [type="checkbox"], [type="radio"]),
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }
 .slider-input::-webkit-slider-thumb {
   -webkit-appearance: none;
