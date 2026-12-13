@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { type PickedUpload, uploadPicked, warmGpu } from "~/lib/api";
-import { DEFAULT_MODEL } from "~/lib/separation-model";
+import { CLEANER_MODEL, DEFAULT_MODEL } from "~/lib/separation-model";
 import { preferredModel, setCleanerVocals, useCleanerVocals } from "~/lib/separation-pref";
 import { usePlayerStore } from "~/lib/store";
 import { MAX_FILE_SIZE_MB, MAX_DURATION_MINUTES, ACCEPTED_FORMATS } from "~/lib/constants";
@@ -113,7 +113,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
   const toggleCleaner = useCallback(
     (on: boolean) => {
       setCleanerVocals(on);
-      const model = on ? "roformer" : DEFAULT_MODEL;
+      const model = on ? CLEANER_MODEL : DEFAULT_MODEL;
       if (file) {
         warmGpu({ model });
         uploading.current = { file, upload: uploadPicked(file, model) };
@@ -350,8 +350,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
         </label>
         {/* Outside the label, which would read it as part of the name. */}
         <span id={cleanerHintId} className="sr-only">
-          Separates the vocals with a second model. They come out clearer, and a song takes a few
-          seconds longer.
+          Uses a slower model to separate all four stems. Vocals usually sound clearer.
         </span>
       </div>
     </form>

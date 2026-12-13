@@ -55,11 +55,15 @@ describe("/api/separate", () => {
 
   it("passes the cleaner mode to Modal and keeps it on the job", async () => {
     const taskId = await uploaded();
-    const res = await separate(post("/api/separate", { taskId, live: true, model: "roformer" }));
+    const res = await separate(post("/api/separate", { taskId, live: true, model: "subroformer" }));
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "processing", live: true });
-    expect(modalCalls()[0].body).toMatchObject({ task_id: taskId, live: true, model: "roformer" });
-    expect((await getJob<{ model: string }>(taskId))?.model).toBe("roformer");
+    expect(modalCalls()[0].body).toMatchObject({
+      task_id: taskId,
+      live: true,
+      model: "subroformer",
+    });
+    expect((await getJob<{ model: string }>(taskId))?.model).toBe("subroformer");
   });
 
   it("leaves the default unnamed to Modal", async () => {
@@ -70,9 +74,9 @@ describe("/api/separate", () => {
   });
 
   it("without a model, uses the one the upload looked up", async () => {
-    const taskId = await uploaded({ model: "roformer" });
+    const taskId = await uploaded({ model: "subroformer" });
     await separate(post("/api/separate", { taskId }));
-    expect(modalCalls()[0].body).toMatchObject({ model: "roformer" });
+    expect(modalCalls()[0].body).toMatchObject({ model: "subroformer" });
   });
 });
 
@@ -106,18 +110,18 @@ describe("/api/upload", () => {
       taskId,
       cached: true,
     });
-    const other = (await (await upload(post("/api/upload", body("roformer")))).json()) as {
+    const other = (await (await upload(post("/api/upload", body("subroformer")))).json()) as {
       taskId: string;
       uploadUrl?: string;
     };
     expect(other.taskId).not.toBe(taskId);
     expect(other.uploadUrl).toBeTruthy();
-    expect((await getJob<{ model: string }>(other.taskId))?.model).toBe("roformer");
+    expect((await getJob<{ model: string }>(other.taskId))?.model).toBe("subroformer");
   });
 
   it("serves a song split in the cleaner mode only to that mode", async () => {
-    const taskId = await cached(`hash:mbr-htdemucs-mp3-192:${HASH}`);
-    expect(await (await upload(post("/api/upload", body("roformer")))).json()).toEqual({
+    const taskId = await cached(`hash:sub-perceptual-o10-mp3-192:${HASH}`);
+    expect(await (await upload(post("/api/upload", body("subroformer")))).json()).toEqual({
       taskId,
       cached: true,
     });
@@ -137,13 +141,13 @@ describe("/api/webhook", () => {
   it("files a cleaner song under the cleaner keys only", async () => {
     const taskId = await uploaded({
       status: "processing",
-      model: "roformer",
+      model: "subroformer",
       link: { provider: "youtube", id: "dQw4w9WgXcQ" },
     });
     expect((await webhook(ready(taskId))).status).toBe(200);
     expect([...kvEntries.keys()].sort()).toEqual([
-      `hash:mbr-htdemucs-mp3-192:${HASH}`,
-      "link:mbr-htdemucs-mp3-192:youtube:dQw4w9WgXcQ",
+      `hash:sub-perceptual-o10-mp3-192:${HASH}`,
+      "link:sub-perceptual-o10-mp3-192:youtube:dQw4w9WgXcQ",
     ]);
   });
 
@@ -156,9 +160,11 @@ describe("/api/webhook", () => {
 
 describe("/api/warm", () => {
   it("asks Modal to ready the cleaner mode", async () => {
-    const res = await warm(post("/api/warm?model=roformer", null));
+    const res = await warm(post("/api/warm?model=subroformer", null));
     expect(res.status).toBe(204);
-    expect(modalCalls().map((c) => c.url)).toEqual([`${env.MODAL_ENDPOINT}/warm?model=roformer`]);
+    expect(modalCalls().map((c) => c.url)).toEqual([
+      `${env.MODAL_ENDPOINT}/warm?model=subroformer`,
+    ]);
   });
 
   it("refuses a model that isn't on the list", async () => {
