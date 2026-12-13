@@ -1,0 +1,31 @@
+modal/stemsep/VENDORED
+  s_c9600eb3c7d7e7::t_8a8329a05879ab 1
+app/lib/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_8a8329a05879ab 29,31,33
+  s_c9600eb3c7d7e7::t_aa4417070c1e93 30
+app/lib/separation-model.ts
+  s_c9600eb3c7d7e7::t_8a8329a05879ab 27
+modal/app.py
+  s_c9600eb3c7d7e7::t_8a8329a05879ab 1240
+app/api/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_8a8329a05879ab 132,158-159
+  s_c9600eb3c7d7e7::t_9000b7b2626618 122-130
+tests/e2e/live-analysis.spec.ts
+  s_c9600eb3c7d7e7::t_cccc7238803565 62-67,69,78,120-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "945699a692c995d50a1d625fc8945e882a29df88",
+  "prompts": {},
+  "sessions": {
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
