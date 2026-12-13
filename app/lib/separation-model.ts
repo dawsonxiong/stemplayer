@@ -24,7 +24,7 @@ export function parseModel(value: unknown): SeparationModel | null {
 const OUTPUT_VERSIONS: Record<SeparationModel, string> = {
   htdemucs: "htdemucs-mp3-192",
   roformer: "mbr-htdemucs-mp3-192",
-  subroformer: "sub-perceptual-o10-mp3-192",
+  subroformer: "sub-perceptual-o10-filter-v1-mp3-192",
 };
 
 /** The KV index of finished songs by the SHA-256 of their bytes. */

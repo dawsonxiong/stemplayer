@@ -26,9 +26,11 @@ describe("cache keys", () => {
   });
 
   it("gives the cleaner mode keys of its own", () => {
-    expect(stemCacheKey(HASH, "subroformer")).toBe(`hash:sub-perceptual-o10-mp3-192:${HASH}`);
+    expect(stemCacheKey(HASH, "subroformer")).toBe(
+      `hash:sub-perceptual-o10-filter-v1-mp3-192:${HASH}`,
+    );
     expect(linkCacheKey("soundcloud", "293", "subroformer")).toBe(
-      "link:sub-perceptual-o10-mp3-192:soundcloud:293",
+      "link:sub-perceptual-o10-filter-v1-mp3-192:soundcloud:293",
     );
     expect(stemCacheKey(HASH, "roformer")).toBe(`hash:mbr-htdemucs-mp3-192:${HASH}`);
     expect(linkCacheKey("soundcloud", "293", "roformer")).toBe(

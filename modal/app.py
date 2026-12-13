@@ -1237,7 +1237,7 @@ class SubSeparator(_BeatTracker):
         from stemsep.sub import SubRoformer
 
         torch.set_num_threads(3)
-        self.separator = SubRoformer(SUB_PATH, suppress_bleed=False)
+        self.separator = SubRoformer(SUB_PATH, batch_size=8, suppress_bleed=True)
         self.separator.separate(torch.randn(2, 44100 * 20) * 0.1, sink=lambda _: None)
         torch.cuda.synchronize()
 

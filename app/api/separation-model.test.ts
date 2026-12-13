@@ -119,8 +119,17 @@ describe("/api/upload", () => {
     expect((await getJob<{ model: string }>(other.taskId))?.model).toBe("subroformer");
   });
 
+  it("does not reuse the unfiltered SubRoformer output", async () => {
+    const old = await cached(`hash:sub-perceptual-o10-mp3-192:${HASH}`);
+    const response = await upload(post("/api/upload", body("subroformer")));
+    expect(await response.json()).toMatchObject({
+      taskId: expect.not.stringMatching(old),
+      uploadUrl: expect.any(String),
+    });
+  });
+
   it("serves a song split in the cleaner mode only to that mode", async () => {
-    const taskId = await cached(`hash:sub-perceptual-o10-mp3-192:${HASH}`);
+    const taskId = await cached(`hash:sub-perceptual-o10-filter-v1-mp3-192:${HASH}`);
     expect(await (await upload(post("/api/upload", body("subroformer")))).json()).toEqual({
       taskId,
       cached: true,
@@ -146,8 +155,8 @@ describe("/api/webhook", () => {
     });
     expect((await webhook(ready(taskId))).status).toBe(200);
     expect([...kvEntries.keys()].sort()).toEqual([
-      `hash:sub-perceptual-o10-mp3-192:${HASH}`,
-      "link:sub-perceptual-o10-mp3-192:youtube:dQw4w9WgXcQ",
+      `hash:sub-perceptual-o10-filter-v1-mp3-192:${HASH}`,
+      "link:sub-perceptual-o10-filter-v1-mp3-192:youtube:dQw4w9WgXcQ",
     ]);
   });
 
