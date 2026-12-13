@@ -1,0 +1,46 @@
+modal/stemsep/multistem.py
+  s_c9600eb3c7d7e7::t_52c0392539da79 1-101,104-123,125-146,153-162,193,203
+  s_c9600eb3c7d7e7::t_2a12499edb3b11 102-103,124,147-152,163-192,194-202,204
+app/lib/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_0d752b16ce1e7d 29-31
+  s_c9600eb3c7d7e7::t_eec6b4809ee1a3 10,32
+app/lib/separation-model.ts
+  s_c9600eb3c7d7e7::t_0d752b16ce1e7d 27
+  s_c9600eb3c7d7e7::t_e08c9ded0e56a5 6-9
+modal/stemsep/sub.py
+  s_c9600eb3c7d7e7::t_52c0392539da79 1-15,18-35,38-49
+  s_c9600eb3c7d7e7::t_670c8872ad8e41 16-17,36-37
+docs/handoff.md
+  s_c9600eb3c7d7e7::t_563375434249b2 198-316
+modal/app.py
+  s_c9600eb3c7d7e7::t_0d752b16ce1e7d 806,813,1240,1719-1720,1726
+  s_c9600eb3c7d7e7::t_0ca4dc9de4995a 24-33,75-85,814,932,936,940,1037-1054,1084,1224-1239,1241-1270,1406-1407,1415-1419,1741,1780
+tests/e2e/cleaner-vocals.spec.ts
+  s_c9600eb3c7d7e7::t_d65b15d8507279 36
+  s_c9600eb3c7d7e7::t_5973600d656ae4 44,48-49
+app/api/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_0d752b16ce1e7d 123-124,144,149-150
+  s_c9600eb3c7d7e7::t_14d58e9eb0fd75 58,61-66,77,79,113,119,163,165-167
+app/components/upload/UploadZone.tsx
+  s_c9600eb3c7d7e7::t_646a334e1214fb 3,116,353
+app/lib/separation-pref.ts
+  s_c9600eb3c7d7e7::t_d10ebcf0679976 4,12
+modal/stemsep/VENDORED
+  s_c9600eb3c7d7e7::t_00715f26a4be45 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d42f5b9078ca1c95aee1f9ab59cf248cf76b347a",
+  "prompts": {},
+  "sessions": {
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
