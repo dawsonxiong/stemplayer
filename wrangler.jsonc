@@ -8,8 +8,7 @@
   "main": "./worker/index.ts",
   "assets": { "directory": "dist/client", "not_found_handling": "none", "binding": "ASSETS" },
 
-  // R2 bucket for uploads, stems and job records. Its lifecycle rules (set on
-  // the bucket, not here) expire stems/ after 14 days and uploads/ after 1.
+  // No bucket lifecycle rules. Retain original uploads, stems, analysis and jobs.
   "r2_buckets": [
     {
       "binding": "AUDIO_BUCKET",

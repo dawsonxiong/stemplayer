@@ -1,6 +1,5 @@
 /** Recognising a song that was split before, by the SHA-256 of its bytes or
  *  by the link it came from. */
-import { AUTO_DELETE_DAYS } from "./constants";
 import { getJob } from "./jobs.server";
 import { generatePresignedUrl } from "./utils/presigned";
 
@@ -8,9 +7,6 @@ export const SHA256 = /^[0-9a-f]{64}$/;
 
 // The index keys, per model, are in separation-model.ts.
 export { linkCacheKey, stemCacheKey } from "./separation-model";
-
-// A hit this close to deletion would vanish almost at once, so split again.
-export const CACHE_MAX_AGE_MS = (AUTO_DELETE_DAYS - 2) * 86_400_000;
 
 /** Whether every stem file is still in R2. The index and job record can
  *  outlive them: a job whose files were removed early still reads as ready.
@@ -30,17 +26,15 @@ async function stemsExist(env: Env, stems: Record<string, string>): Promise<bool
   return found.length > 0 && found.every(Boolean);
 }
 
-/** The finished task an index key points at, if its stems are still fresh. */
+/** The finished task an index key points at, if its stems are still available. */
 export async function findCachedTask(env: Env, indexKey: string): Promise<string | null> {
   const taskId = await env.JOBS.get(indexKey);
   if (!taskId) return null;
   const job = await getJob<{
     status: string;
-    createdAt: number;
     stems?: Record<string, string>;
   }>(taskId);
   if (job?.status !== "ready" || !job.stems) return null;
-  if (!(Date.now() - job.createdAt < CACHE_MAX_AGE_MS)) return null;
 
   // Otherwise every later try of this song gets the same missing files.
   try {

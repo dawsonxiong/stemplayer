@@ -7,7 +7,7 @@ interface HistoryListProps {
 }
 
 /** Songs this browser already split, reopened without another GPU run. Each
- *  can be removed from the list; the stems themselves expire on their own. */
+ *  can be removed from this browser without deleting the stored stems. */
 export function HistoryList({ onOpen }: HistoryListProps) {
   const entries = useHistory();
   if (entries.length === 0) return null;

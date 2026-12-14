@@ -6,8 +6,7 @@
  *  Angeles, "ready" took 7–50 s to show (median ~28 s), longer than the
  *  separation itself. R2 reads see the latest write everywhere.
  *
- *  Kept beside the stems, so the bucket's 14-day `stems/` expiry clears the
- *  record with them. */
+ *  Stored beside the stems without a scheduled expiry. */
 import { env } from "cloudflare:workers";
 
 const key = (taskId: string) => `stems/${taskId}/job.json`;

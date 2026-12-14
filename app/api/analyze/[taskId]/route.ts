@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
 import { getJob, updateJob } from "~/lib/jobs.server";
 import { ANALYSIS_VERSION } from "~/lib/analysis-schema";
-import { CACHE_MAX_AGE_MS } from "~/lib/stem-cache";
 import { analysisKey, analysisUrl, type FinishedJob } from "~/lib/stems.server";
 
 /** A pending backfill this old is taken to have been lost, and asked again. */
@@ -10,7 +9,6 @@ const RETRY_AFTER_MS = 2 * 60_000;
 const BACKFILLS_PER_HOUR = 30;
 
 type Job = FinishedJob & {
-  createdAt: number;
   completedAt?: number;
   analysisRequestedAt?: number;
   /** When an analysis from an older version was last asked to be redone. */
@@ -33,10 +31,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/analyze/[ta
   const job = await getJob<Job>(taskId);
   if (!job || job.status !== "ready" || !job.stems) {
     return Response.json({ error: "Not found" }, { status: 404 });
-  }
-  // Not for stems about to expire: analysis.json would outlive them.
-  if (!(Date.now() - job.createdAt < CACHE_MAX_AGE_MS)) {
-    return Response.json({ error: "Too old to analyse" }, { status: 410 });
   }
   // ?upgrade=1: a song analysed at an older version is analysed again. Its
   // status stays "ready" throughout, so a failure leaves the old file.

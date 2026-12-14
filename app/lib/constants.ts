@@ -44,5 +44,4 @@ export const ACCEPTED_FORMATS = [
 export const POLL_INTERVAL_MS = 1000;
 export const POLL_MAX_INTERVAL_MS = 5000;
 export const POLL_TIMEOUT_MS = 10 * 60 * 1000;
-export const AUTO_DELETE_DAYS = 14;
 export const SEPARATIONS_PER_HOUR = 5;

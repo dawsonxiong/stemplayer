@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from "react";
-import { AUTO_DELETE_DAYS } from "./constants";
 
 /** A song this browser has split, so it can be reopened without a new run. */
 export interface HistoryEntry {
@@ -11,8 +10,6 @@ export interface HistoryEntry {
 
 const KEY = "stemplayer:history";
 const MAX_ENTRIES = 20;
-// The stems are deleted after this, so older entries could never load.
-const MAX_AGE_MS = AUTO_DELETE_DAYS * 86_400_000;
 
 const listeners = new Set<() => void>();
 const EMPTY: HistoryEntry[] = [];
@@ -23,8 +20,9 @@ let cache: HistoryEntry[] | null = null;
 function load(): HistoryEntry[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(KEY) ?? "[]") as HistoryEntry[];
-    const cutoff = Date.now() - MAX_AGE_MS;
-    return Array.isArray(parsed) ? parsed.filter((e) => e.taskId && e.addedAt > cutoff) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((e) => e?.taskId && Number.isFinite(e.addedAt))
+      : [];
   } catch {
     return [];
   }

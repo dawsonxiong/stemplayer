@@ -48,7 +48,7 @@ import {
 const MIN_LOOKUP_MS = 1000;
 
 // Said in the product's voice: what happened, then what to do.
-const EXPIRED_ERROR = "That song has expired. Drop it again to split it.";
+const EXPIRED_ERROR = "That song is no longer available. Drop it again to split it.";
 const OPEN_ERROR = "That song didn’t load. Check your connection.";
 
 // A "Try again" button follows these, so they say what happened, not what
@@ -291,7 +291,7 @@ export function Home() {
         await audioEngine?.load(stems, gains);
         // Known once the stems load; otherwise it only updates during playback.
         store.setDuration(audioEngine?.duration ?? 0);
-        // A cached song keeps its original date, which is also when it expires.
+        // A cached song keeps its original date.
         if (createdAt) store.setTrackDate(createdAt);
         remember(taskId);
 

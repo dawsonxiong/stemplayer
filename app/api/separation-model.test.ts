@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 // The same module as cloudflare:workers here (vitest.config.ts), for its helpers.
 import { kvEntries, resetBindings } from "~/test-stubs/cloudflare-workers";
+import { POST as analyze } from "./analyze/[taskId]/route";
 import { POST as separate } from "./separate/route";
 import { POST as upload } from "./upload/route";
 import { POST as warm } from "./warm/route";
@@ -119,6 +120,24 @@ describe("/api/upload", () => {
     expect((await getJob<{ model: string }>(other.taskId))?.model).toBe("subroformer");
   });
 
+  it("reuses stems and analysis from a year ago", async () => {
+    const taskId = await uploaded({
+      status: "ready",
+      createdAt: Date.now() - 365 * 86_400_000,
+      stems: { vocals: "stems/old/vocals.mp3" },
+      analysis: "ready",
+    });
+    await env.JOBS.put(`hash:htdemucs-mp3-192:${HASH}`, taskId);
+    expect(await (await upload(post("/api/upload", body()))).json()).toEqual({
+      taskId,
+      cached: true,
+    });
+    const response = await analyze(post(`/api/analyze/${taskId}`, {}), {
+      params: Promise.resolve({ taskId }),
+    });
+    expect(await response.json()).toMatchObject({ analysis: "ready", url: expect.any(String) });
+  });
+
   it("does not reuse the unfiltered SubRoformer output", async () => {
     const old = await cached(`hash:sub-perceptual-o10-mp3-192:${HASH}`);
     const response = await upload(post("/api/upload", body("subroformer")));
@@ -147,13 +166,16 @@ describe("/api/webhook", () => {
       { "x-webhook-secret": env.WEBHOOK_SECRET },
     );
 
-  it("files a cleaner song under the cleaner keys only", async () => {
+  it("files a cleaner song under permanent cleaner keys only", async () => {
+    const writes = vi.spyOn(env.JOBS, "put");
     const taskId = await uploaded({
       status: "processing",
       model: "subroformer",
       link: { provider: "youtube", id: "dQw4w9WgXcQ" },
     });
     expect((await webhook(ready(taskId))).status).toBe(200);
+    expect(writes.mock.calls.map((args) => args.length)).toEqual([2, 2]);
+    writes.mockRestore();
     expect([...kvEntries.keys()].sort()).toEqual([
       `hash:sub-perceptual-o10-filter-v1-mp3-192:${HASH}`,
       "link:sub-perceptual-o10-filter-v1-mp3-192:youtube:dQw4w9WgXcQ",
