@@ -1,0 +1,40 @@
+wrangler.jsonc
+  s_c9600eb3c7d7e7::t_4ade855420bfd5 11
+app/lib/history.ts
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 23-25
+app/components/upload/HistoryList.tsx
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 10
+app/components/Home.tsx
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 51,294
+app/lib/jobs.server.ts
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 9
+app/api/webhook/route.ts
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 122,128,131
+app/lib/stem-cache.ts
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 29
+app/api/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_4ade855420bfd5 131-137,169-170,177-178
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 7,123-130,138
+  s_c9600eb3c7d7e7::t_9948e0c160dc6e 139-140
+AGENTS.md
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 30
+  s_c9600eb3c7d7e7::t_4ade855420bfd5 92
+tests/e2e/history.spec.ts
+  s_c9600eb3c7d7e7::t_3945e29bcda097 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b1319dbb1a1c549ae7af77d6df9d1e4271ee20ff",
+  "prompts": {},
+  "sessions": {
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
