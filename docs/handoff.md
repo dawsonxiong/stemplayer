@@ -157,6 +157,44 @@ On staging, on 2026-12-12, this branch and `main` ran as two staging apps side b
   - Warm, it was 0.85 s faster.
   - Every cold container still spent 67–138 s autotuning in its first call. AOTInductor is the next thing to try.
 
+### Fifth pass follow-up (2026-12-12)
+
+The older brief was from before #53. Re-ran the current app (5f7243e) and
+stemsep (3cf6fc4) on staging. [Raw runs and scripts in stemsep #2](https://github.com/dawsonxiong/stemsep/tree/e0ee7d5/results/audit).
+No new production changes. Medians on the 245 s MP3 for speed and 12 full
+MUSDB18-HQ songs for quality. Hardware and model both changed in this comparison.
+
+| target | A10 default | H100 Cleaner vocals | goal |
+|---|---:|---:|---:|
+| overall SDR | 8.44 dB | 9.76 (+1.21 paired) | +1.50 |
+| vocal SDR | 9.48 dB | 12.89 (+3.33 paired) | +2.00 |
+| warm R2 → R2 | 3.84 s | 2.99 s | <2 s, <4 if heavier |
+| first sound in Chromium | 2.17 s | 1.98 s | <1 s |
+| files ready in Chromium | 5.73 s | 5.06 s | <3 s |
+| cold, after scale-down | 3.66 s | 7.78 s | <3 s |
+| first after deploy | 18.32 s | insufficient runs | <3 s |
+| warm job plus 60 s idle | 2.64¢ | 9.48¢ | ≤2.64¢ |
+
+- Whole-song Demucs still scores 8.54 dB. The streaming chunk grid and
+  normalization differ. Pair against the streamed default.
+- Cleaner vocals on A10 took 8.08 s R2 to R2. The H100 passed the 4 s
+  ceiling for that mode but would have to idle only 12.86 s to match the
+  default budget, before any extra cold starts. Keep A10.
+- Chrome from Split after upload, five warm default and six warm Cleaner
+  splits. Short-lived presigned URLs issued in advance on a private bench.
+  One Cleaner split still took the old container's time after deploy and
+  another waited for model warm-up. Both excluded, both in the raw rows.
+  Even on H100 the first live data took 1.75 s. Time dispatch and the relay
+  separately before changing the GPU.
+- SubRoformer gained +2.13 dB overall and +3.73 on vocals on MUSDB.
+  On AlbumDB, +1.88 and +4.08, but more drum bleed into vocals. At 33.59 s
+  before encoding, with training overlap and weight rights unresolved, it
+  stays research-only. The fine-tuned Demucs hybrid buffered the whole song.
+- One AOTInductor package load took 13.72 s. Overlapping an R2 GET with
+  decoding and giving the first chunk more lookahead got all four stems'
+  first bytes in 0.29 s against 0.56 in isolation. Still needs the duration
+  guard, fallback and browser test. No vendored changes.
+
 ## Open
 - **Uploads on slow connections:** the biggest remaining wait (see the table). Options: start separating while the file uploads (chunked presigned PUTs that the job reads as they land), or shrink WAV and FLAC in the browser before sending.
 - **Loud songs:** a stem that clips in its first stretch stops streaming, so the song gets no early start and plays from the files. Phase 5 of the plan (`StreamingMP3(stream_through_rescale=True)` in stemsep) fixes that.
