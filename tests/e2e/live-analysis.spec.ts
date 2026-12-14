@@ -59,10 +59,14 @@ test("a song that played live gets its analysis once its files arrive, without a
   await context.route("**/api/separate", (route) =>
     route.fulfill({ json: { status: "processing", live: true } }),
   );
-  // After the link's step has been shown (MIN_LOOKUP_MS), as a real stream
-  // would be: a GPU takes longer than that to send anything.
+  // The first status poll starts after the link lookup hold. Release the
+  // stream then, independent of browser and audio initialization speed.
+  let release!: () => void;
+  const separating = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await context.route(`**/api/live/${TASK}**`, async (route) => {
-    await new Promise((r) => setTimeout(r, 2000));
+    await separating;
     return route.fulfill({
       body: liveStream(),
       headers: { "content-type": "application/octet-stream" },
@@ -71,6 +75,7 @@ test("a song that played live gets its analysis once its files arrive, without a
   // Separating until the test says it's finished, then ready with its files.
   await context.route(`**/api/status/${TASK}**`, async (route) => {
     if (!finished) {
+      release();
       await new Promise((r) => setTimeout(r, 300));
       return route.fulfill({ json: { status: "processing", progress: 50 } });
     }
@@ -112,8 +117,12 @@ test("a song that played live gets its analysis once its files arrive, without a
   await page.getByRole("button", { name: "Split" }).click();
 
   // Playing from the stream while the job is still separating.
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(1500);
+  await expect
+    .poll(() => page.evaluate(() => performance.getEntriesByType("mark").map((m) => m.name)), {
+      timeout: 30_000,
+    })
+    .toContain("live:start");
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await expect(page.getByText(/120 BPM/)).toHaveCount(0);
 
   finished = true;

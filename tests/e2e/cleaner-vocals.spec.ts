@@ -33,7 +33,7 @@ test("the Cleaner vocals box sends its model with Split, and is remembered", asy
 
   const box = page.getByRole("checkbox", { name: "Cleaner vocals (slower)" });
   await expect(box).not.toBeChecked();
-  await expect(box).toHaveAccessibleDescription(/second model/);
+  await expect(box).toHaveAccessibleDescription(/all four stems/);
 
   await page.getByRole("textbox", { name: /Song link/ }).fill(LINK);
   // By keyboard: focused, then Space.
@@ -41,12 +41,12 @@ test("the Cleaner vocals box sends its model with Split, and is remembered", asy
   await page.keyboard.press("Space");
   await expect(box).toBeChecked();
   // A GPU readies the cleaner mode for the song waiting.
-  await expect.poll(() => sent.warm).toContainEqual(expect.stringContaining("model=roformer"));
+  await expect.poll(() => sent.warm).toContainEqual(expect.stringContaining("model=subroformer"));
 
   await page.getByRole("button", { name: "Split" }).click();
   await expect.poll(() => sent.separate.length).toBe(1);
-  expect(sent.link[0]).toEqual({ url: LINK, model: "roformer" });
-  expect(sent.separate[0]).toMatchObject({ taskId: TASK, model: "roformer" });
+  expect(sent.link[0]).toEqual({ url: LINK, model: "subroformer" });
+  expect(sent.separate[0]).toMatchObject({ taskId: TASK, model: "subroformer" });
 
   // Kept for this browser.
   await page.goto("/");

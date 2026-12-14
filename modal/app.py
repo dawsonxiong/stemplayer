@@ -21,7 +21,16 @@ ROFORMER_URL = (
 ROFORMER_SHA256 = "87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e"
 ROFORMER_PATH = "/models/MelBandRoformer.ckpt"
 
-demucs_image = (
+SUB_CODE = "bf4e35aff7905c8cd43b8d7365ffd1bcc7d1df02"
+SUB_URL = (
+    "https://huggingface.co/archimickey/SubRoformer/resolve/"
+    "391ad82f0db325724fcefd40850d51ae27a9c115/checkpoints/"
+    "subroformer_base_4stem_1400000_ema_perceptual_finetuned_200000_fp16.safetensors"
+)
+SUB_SHA256 = "c0ac06e4a16ce7e765ea6622b7d58bfa58957a03cab0fc42b15387a399c6c177"
+SUB_PATH = "/models/sub.safetensors"
+
+_audio_image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("ffmpeg")
     .pip_install(
@@ -62,6 +71,17 @@ demucs_image = (
         # The vocal model's checkpoint, 913 MB.
         f"python -c \"import urllib.request as u; u.urlretrieve('{ROFORMER_URL}', '{ROFORMER_PATH}')\"",
         f"echo '{ROFORMER_SHA256}  {ROFORMER_PATH}' | sha256sum -c -",
+    )
+)
+
+demucs_image = _audio_image.add_local_python_source("stemsep", "analysis")
+sub_image = (
+    _audio_image.uv_pip_install(
+        f"https://github.com/ArchiMickey/SubRoformer/archive/{SUB_CODE}.zip"
+    )
+    .run_commands(
+        f"python -c \"import urllib.request as u; u.urlretrieve('{SUB_URL}', '{SUB_PATH}')\"",
+        f"echo '{SUB_SHA256}  {SUB_PATH}' | sha256sum -c -",
     )
     .add_local_python_source("stemsep", "analysis")
 )
@@ -783,14 +803,15 @@ SEPARATOR_CONFIG = dict(overlap=0.10, batch_size=8, precision="fp16")
 # What a song can be separated with, the default first. Kept in step with
 # SEPARATION_MODELS in app/lib/separation-model.ts.
 # - "htdemucs": Demucs alone.
-# - "roformer", the "Cleaner vocals" mode: the vocals come from a Mel-Band
+# - "roformer", the old cleaner mode: the vocals come from a Mel-Band
 #   RoFormer, and Demucs separates the drums and bass from the song without
 #   them; other is what's left, so the stems still add up to the song
 #   (stemsep's Hybrid). On 12 MUSDB18 songs the vocals' SDR went from 9.5 to
 #   12.9 dB, other's from 6.4 to 7.2, and drums and bass rose a little. It
 #   costs ~4 s of GPU on a 4-minute song, and first live audio comes ~0.7 s
 #   later (stemsep results/p7/).
-MODELS = ("htdemucs", "roformer")
+# - "subroformer": Cleaner vocals. A dedicated pool for all four stems.
+MODELS = ("htdemucs", "roformer", "subroformer")
 DEFAULT_MODEL = MODELS[0]
 
 # The RoFormer's weights in half precision, 10% overlap between its 8 s
@@ -908,15 +929,15 @@ def _ffmpeg_blocks(path: str, samplerate: int, channels: int, seconds: float = 2
             yield torch.from_numpy(block.T.copy())
 
 
-def _blocks(path: str, samplerate: int, channels: int):
+def _blocks(path: str, samplerate: int, channels: int, seconds: float = 2.0):
     """decode_blocks, or ffmpeg's if libsndfile can't open the file."""
     from stemsep.audio import NotStreamable, decode_blocks
 
-    blocks = decode_blocks(path, samplerate, channels)
+    blocks = decode_blocks(path, samplerate, channels, seconds)
     try:
         first = next(blocks)
     except NotStreamable:
-        yield from _ffmpeg_blocks(path, samplerate, channels)
+        yield from _ffmpeg_blocks(path, samplerate, channels, seconds)
         return
     except StopIteration:
         return
@@ -1013,6 +1034,24 @@ def _run_demucs(separator, wav=None, blocks=None, sink=None) -> dict:
         raise
 
 
+class _BeatTracker:
+    def _load_beats(self):
+        import numpy as np
+
+        from analysis import beat_tracker
+
+        try:
+            beats = beat_tracker("cuda")
+            beats(np.zeros((44100 * 10, 2), np.float32), 44100)  # its CUDA kernels
+            self.beats = beats
+        except Exception as e:
+            print(json.dumps({"beat_tracker_error": repr(e)[:500]}))
+
+    def beat_tracker(self):
+        self.beats_loaded.join()
+        return self.beats
+
+
 @app.cls(
     image=demucs_image,
     # A 4-minute song takes ~5.7 s on an A10 from decoding to the last MP3,
@@ -1042,7 +1081,7 @@ def _run_demucs(separator, wav=None, blocks=None, sink=None) -> dict:
     # instead of importing and loading them again.
     enable_memory_snapshot=True,
 )
-class Separator:
+class Separator(_BeatTracker):
     @modal.enter(snap=True)
     def load_model(self):
         from stemsep import Config, Separator as Stemsep
@@ -1115,22 +1154,6 @@ class Separator:
             pass  # the song's own separation will meet any real problem
         self.cleaner.warm_s = round(time.perf_counter() - start, 3)
 
-    def _load_beats(self):
-        import numpy as np
-
-        from analysis import beat_tracker
-
-        try:
-            beats = beat_tracker("cuda")
-            beats(np.zeros((44100 * 10, 2), np.float32), 44100)  # its CUDA kernels
-            self.beats = beats
-        except Exception as e:
-            print(json.dumps({"beat_tracker_error": repr(e)[:500]}))
-
-    def beat_tracker(self):
-        self.beats_loaded.join()
-        return self.beats
-
     def _warm_up(self):
         import torch
 
@@ -1196,6 +1219,53 @@ class Separator:
             # at most: to load it, and with its warm-up.
             result.setdefault("timings", {}).update(self.cleaner.timings())
         return result
+
+
+@app.cls(
+    image=sub_image, gpu="H100", region="us", cpu=4, memory=8192,
+    timeout=900, scaledown_window=20,
+    secrets=[modal.Secret.from_name("r2-creds"), webhook_secret, apify_secret],
+    enable_memory_snapshot=True,
+    experimental_options={"enable_gpu_snapshot": True},
+)
+class SubSeparator(_BeatTracker):
+    """Isolate opt-in jobs so the default never waits for this checkpoint."""
+
+    @modal.enter(snap=True)
+    def load(self):
+        import torch
+        from stemsep.sub import SubRoformer
+
+        torch.set_num_threads(3)
+        self.separator = SubRoformer(SUB_PATH, batch_size=8, suppress_bleed=True)
+        self.separator.separate(torch.randn(2, 44100 * 20) * 0.1, sink=lambda _: None)
+        torch.cuda.synchronize()
+
+    @modal.enter(snap=False)
+    def start_analysis(self):
+        import threading
+
+        self.beats = None
+        self.beats_loaded = threading.Thread(target=self._load_beats, daemon=True)
+        self.beats_loaded.start()
+
+    @modal.method()
+    def warm(self, model: str = "subroformer") -> None:
+        pass
+
+    @modal.method()
+    def separate(self, task_id: str, webhook_url: str, live: bool = False,
+                 model: str = "subroformer", **song):
+        if model != "subroformer":
+            raise ValueError(f"unexpected model: {model}")
+        return _separate(
+            self.separator, task_id, webhook_url, live=live,
+            beat_tracker=self.beat_tracker, model=model, **song,
+        )
+
+
+def _pool(model):
+    return SubSeparator() if model == "subroformer" else Separator()
 
 
 def _separate(
@@ -1333,6 +1403,8 @@ def _separate(
                     gain=STEM_GAIN,
                     on_data=on_data,
                     workers=ENCODER_THREADS,
+                    # The first SubRoformer stride finalizes 1.8 seconds.
+                    first_segment=0.8 if model == "subroformer" else 6.0,
                 )
 
             # Songs decode while they separate, on a thread from now, so a
@@ -1340,7 +1412,11 @@ def _separate(
             # in process, anything else through ffmpeg. One libsndfile would
             # read short, or ffmpeg fails on, is decoded whole first.
             blocks = _prefetch(
-                _blocks(input_path, separator.samplerate, separator.audio_channels)
+                _blocks(
+                    input_path, separator.samplerate, separator.audio_channels,
+                    # Leave enough for the streaming resampler's filter delay.
+                    2.1 if model == "subroformer" else 2.0,
+                )
             )
             encoder = new_encoder()
             try:
@@ -1640,15 +1716,14 @@ def separate_api():
     def warm(youtube: bool = False, model: str = DEFAULT_MODEL, authorization: str = Header("")):
         """Called when someone picks a song, so a GPU container starts while
         it uploads. At most every WARM_EVERY seconds: a burst of picks
-        shouldn't start a crowd, and a container warmed that long ago is still
-        up, since containers stay a minute after their last input.
+        shouldn’t start a crowd. The opt-in pool can scale down sooner
+        than this limit, so prewarm is best effort.
 
         With `youtube`, a song that downloads from YouTube, the downloaders in
         other regions start too (as often). When YouTube refuses the
         first, a warm stand-in answers in ~1–3 s instead of ~5–7 s cold.
 
-        With the cleaner mode's `model`, the container readies its RoFormer
-        as well."""
+        The requested model selects the pool to warm."""
         nonlocal last_stand_in_warm
         authorized(authorization)
         if model not in MODELS:
@@ -1663,7 +1738,7 @@ def separate_api():
                 last_stand_in_warm = now
         if gpu:
             # Only named when it isn't the default, as with `live` below.
-            Separator().warm.spawn(**({} if model == DEFAULT_MODEL else {"model": model}))
+            _pool(model).warm.spawn(**({} if model == DEFAULT_MODEL else {"model": model}))
             # A cold fetch_link adds ~5 s to a link's download; warm, ~0.5 s.
             fetch_link.spawn(None)
         if stand_ins:
@@ -1702,7 +1777,7 @@ def separate_api():
         if model not in MODELS:
             raise HTTPException(status_code=400, detail="Unknown model")
         chosen = {} if model == DEFAULT_MODEL else {"model": model}
-        Separator().separate.spawn(task_id, webhook_url, **live, **chosen, **given)
+        _pool(model).separate.spawn(task_id, webhook_url, **live, **chosen, **given)
         return {"task_id": item["task_id"], "status": "queued"}
 
     @web.post("/analyze", status_code=202)

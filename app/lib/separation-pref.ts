@@ -1,7 +1,7 @@
 /** The "Cleaner vocals" checkbox: which model this browser splits songs
  *  with, kept in localStorage so it stays as it was left. */
 import { useSyncExternalStore } from "react";
-import { DEFAULT_MODEL, type SeparationModel } from "./separation-model";
+import { CLEANER_MODEL, DEFAULT_MODEL, type SeparationModel } from "./separation-model";
 
 const STORAGE_KEY = "stemplayer:cleaner-vocals";
 const listeners = new Set<() => void>();
@@ -9,7 +9,7 @@ const listeners = new Set<() => void>();
 /** The model Split uses: the cleaner mode's when the box is ticked. */
 export function preferredModel(): SeparationModel {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === "1" ? "roformer" : DEFAULT_MODEL;
+    return window.localStorage.getItem(STORAGE_KEY) === "1" ? CLEANER_MODEL : DEFAULT_MODEL;
   } catch {
     return DEFAULT_MODEL; // storage blocked, or on the server
   }

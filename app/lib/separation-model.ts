@@ -3,10 +3,10 @@ import type { Provider } from "./links";
 /** What a song is separated with, the default first. Kept in step with
  *  MODELS in modal/app.py.
  *  - "htdemucs": Demucs alone.
- *  - "roformer": the "Cleaner vocals" mode. A Mel-Band RoFormer for the
- *    vocals, then Demucs for the drums and bass from the rest: ~3.4 dB SDR
- *    cleaner vocals, for ~4 s more on a 4-minute song. */
-export const SEPARATION_MODELS = ["htdemucs", "roformer"] as const;
+ *  - "roformer": the previous Kim hybrid for older clients and existing jobs.
+ *  - "subroformer": Cleaner vocals, four stems from one model. */
+export const SEPARATION_MODELS = ["htdemucs", "roformer", "subroformer"] as const;
+export const CLEANER_MODEL = "subroformer";
 export type SeparationModel = (typeof SEPARATION_MODELS)[number];
 export const DEFAULT_MODEL: SeparationModel = SEPARATION_MODELS[0];
 
@@ -24,6 +24,7 @@ export function parseModel(value: unknown): SeparationModel | null {
 const OUTPUT_VERSIONS: Record<SeparationModel, string> = {
   htdemucs: "htdemucs-mp3-192",
   roformer: "mbr-htdemucs-mp3-192",
+  subroformer: "sub-perceptual-o10-filter-v1-mp3-192",
 };
 
 /** The KV index of finished songs by the SHA-256 of their bytes. */
