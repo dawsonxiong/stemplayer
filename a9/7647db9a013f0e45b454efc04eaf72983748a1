@@ -1,0 +1,19 @@
+docs/handoff.md
+  s_c9600eb3c7d7e7::t_941eee9f27d5d0 200-215,219-243,289,291-292,298-301,313,317-319,322-327
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a97647db9a013f0e45b454efc04eaf72983748a1",
+  "prompts": {},
+  "sessions": {
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
