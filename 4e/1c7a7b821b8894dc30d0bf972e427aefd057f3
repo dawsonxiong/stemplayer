@@ -1,0 +1,76 @@
+app/lib/api.ts
+  s_c9600eb3c7d7e7::t_d34e8abfb5c09e 59,62-64,67,71-72,82,104-106,122-124,126-127,132,134-135,138,140-143,145-148,151,153,155,157-168,173-174,176,179,182-185,190,194-195,197-203,205,207-209,212-213,255
+  s_c9600eb3c7d7e7::t_ba990a5e54aa01 323
+  s_c9600eb3c7d7e7::t_5a871de2173978 54-57,133,136,150,154,156,169,177,180-181,186-189,191,196,204,206,210-211,328-329,332,343-347
+modal/app.py
+  s_c9600eb3c7d7e7::t_b8ea5f022b6f47 52-53,94,381-383,387,393,397,400-401,403,407-435,443,705-711,737,1360-1361,1483
+app/api/upload/route.ts
+  s_c9600eb3c7d7e7::t_ba990a5e54aa01 72-75
+  s_c9600eb3c7d7e7::t_d34e8abfb5c09e 15,64-65
+  s_c9600eb3c7d7e7::t_b055ff88cc6ab2 30-32
+  s_c9600eb3c7d7e7::t_d2ab70a15e41f8 1,13-14,22-29,33-34,45-49,58-61,66,68-71,76-94,104-106,112-113,121
+scripts/usage.py
+  s_c9600eb3c7d7e7::t_bd5469f818f723 1-13,23-24,28-121
+  s_c9600eb3c7d7e7::t_cef07badf5629b 14-22,25-27
+app/api/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_ba990a5e54aa01 272-280
+  s_c9600eb3c7d7e7::t_34c7adff47d7c9 6-7,207-271,281-301
+app/components/upload/UploadZone.tsx
+  s_c9600eb3c7d7e7::t_d34e8abfb5c09e 2,34-35,42-46,51,69-70,105,108,114,119,200
+  s_c9600eb3c7d7e7::t_f85fe0d6767285 201
+app/api/separate/route.ts
+  s_c9600eb3c7d7e7::t_b8ea5f022b6f47 3,40-46,48-52
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 2,4,24,53,55,62-64
+  s_c9600eb3c7d7e7::t_6c6e14db3ca987 47,60-61
+modal/requirements.txt
+  s_c9600eb3c7d7e7::t_b8ea5f022b6f47 9-10
+app/lib/quota.server.ts
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 1-6,8-13,15,18-22,24-25
+  s_c9600eb3c7d7e7::t_512c516739c557 7,14,16-17,23
+wrangler.jsonc
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 30-31,33,35-36,38
+  s_c9600eb3c7d7e7::t_46c86ef500c09d 32,37
+app/api/webhook/route.ts
+  s_c9600eb3c7d7e7::t_ba990a5e54aa01 126-128,130
+  s_c9600eb3c7d7e7::t_bd6533a9fa2aef 85-86,125,129,131
+app/test-stubs/cloudflare-workers.ts
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 36
+worker/song-quota.ts
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 1-32
+worker/index.ts
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 13
+app/api/warm/route.ts
+  s_c9600eb3c7d7e7::t_b8ea5f022b6f47 1-4,11,15,18-25
+  s_c9600eb3c7d7e7::t_cda2073641cc40 16-17,26
+app/lib/utils/presigned.ts
+  s_c9600eb3c7d7e7::t_7e7f9a039dc484 11-12,21-22,43-50
+docs/reliability.md
+  s_c9600eb3c7d7e7::t_9d39b863cff8ea 1-4,21-77
+  s_c9600eb3c7d7e7::t_e73b1d2a78b9b6 5-20,78-84
+app/api/link/route.ts
+  s_c9600eb3c7d7e7::t_c1d3bd611df42f 1,23-34,47-55
+app/components/Home.tsx
+  s_c9600eb3c7d7e7::t_fc6b881535cd44 38,210-212
+modal/tests/requirements.txt
+  s_c9600eb3c7d7e7::t_6aba9d5dcfd767 7-8
+modal/tests/test_fallback.py
+  s_c9600eb3c7d7e7::t_838e8c1f48c046 1-67
+tests/e2e/upload.spec.ts
+  s_c9600eb3c7d7e7::t_a7eb686c7baf29 1-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4e1c7a7b821b8894dc30d0bf972e427aefd057f3",
+  "prompts": {},
+  "sessions": {
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
