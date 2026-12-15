@@ -1,3 +1,4 @@
+import { allowed, cacheEvent, ticketLimit } from "~/lib/quota.server";
 import { env } from "cloudflare:workers";
 import { putJob } from "~/lib/jobs.server";
 import { parseModel } from "~/lib/separation-model";
@@ -19,6 +20,18 @@ export async function POST(request: Request) {
   const parsed = typeof url === "string" ? parseLink(url) : null;
   if (!parsed) return Response.json({ error: UNSUPPORTED_LINK }, { status: 400 });
 
+  // Stable IDs can hit even when the provider metadata service is down.
+  const direct =
+    parsed.kind === "track" && parsed.provider !== "soundcloud"
+      ? linkCacheKey(parsed.provider, parsed.id, model)
+      : null;
+  if (direct) {
+    const hit = await findCachedTask(env, direct);
+    if (hit) {
+      cacheEvent("link", model, "hit");
+      return Response.json({ taskId: hit, cached: true });
+    }
+  }
   let link: ResolvedLink;
   try {
     link = await resolveLink(parsed);
@@ -31,8 +44,15 @@ export async function POST(request: Request) {
   }
 
   // The same song split before: no download and no GPU run.
-  const cachedId = await findCachedTask(env, linkCacheKey(link.provider, link.cacheId, model));
-  if (cachedId) return Response.json({ taskId: cachedId, cached: true });
+  const cachedId = direct
+    ? null
+    : await findCachedTask(env, linkCacheKey(link.provider, link.cacheId, model));
+  if (cachedId) {
+    cacheEvent("link", model, "hit");
+    return Response.json({ taskId: cachedId, cached: true });
+  }
+  if (!(await allowed(request, "ticket"))) return ticketLimit();
+  cacheEvent("link", model, "miss");
 
   const taskId = crypto.randomUUID();
   await putJob(taskId, {

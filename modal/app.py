@@ -49,8 +49,8 @@ _audio_image = (
         # yt-dlp needs a JavaScript runtime to solve YouTube's challenges. The
         # [default] extra brings the solver scripts, and deno, its default
         # runtime, comes as a wheel with the binary on PATH.
-        "yt-dlp[default]==2026.8.19",
-        "deno==2.9.7",
+        "yt-dlp[default]==2026.12.12",
+        "deno==2.9.9",
         # The song's beats, key and loudness (analysis.py). beat_this's code
         # and weights are MIT; madmom's DBN isn't used, so neither are its
         # non-commercial weights.
@@ -91,7 +91,7 @@ fetch_image = (
     modal.Image.debian_slim(python_version="3.11")
     # yt-dlp fixes up HLS AAC downloads with it.
     .apt_install("ffmpeg")
-    .pip_install("requests==2.34.2", "yt-dlp[default]==2026.8.19", "deno==2.9.7")
+    .pip_install("requests==2.34.2", "yt-dlp[default]==2026.12.12", "deno==2.9.9")
 )
 
 api_image = modal.Image.debian_slim(python_version="3.11").pip_install(
@@ -378,59 +378,61 @@ def _download(
         raise UserError(DOWNLOAD_FAILED) from e
 
 
-# Modal's addresses are shared cloud IPs, and YouTube asks most of them to
-# sign in. This Apify actor fetches the audio through residential proxies
-# instead and hands back a link to the file. It charges per minute of audio,
-# plus proxy traffic, so it's only the fallback for a refused download.
-APIFY_ACTOR = "lurkapi~youtube-to-mp3-audio-downloader"
+# Last resort after regional and proxy downloads fail. The actor writes
+# audio into an Apify key-value store. Only accept that specific API path.
+APIFY_ACTOR = "johnvc~youtube-download-api"
 
 
 def _download_via_apify(video_id: str, tmpdir: str) -> dict:
-    """The same shape of result as _download, fetched by Apify instead."""
+    import re
     import requests
 
     token = os.environ.get("APIFY_TOKEN")
     if not token:
         raise YouTubeBlocked(YOUTUBE_REFUSED)
+    headers = {"Authorization": f"Bearer {token}"}
     try:
         res = requests.post(
             f"https://api.apify.com/v2/acts/{APIFY_ACTOR}/run-sync-get-dataset-items",
-            params={"timeout": 240},
-            headers={"Authorization": f"Bearer {token}"},
+            params={"timeout": 240}, headers=headers,
             json={
                 "videoUrls": [f"https://www.youtube.com/watch?v={video_id}"],
-                "audioFormat": "m4a",
-                # The original stream, not re-encoded.
-                "audioBitrate": "source",
-                "maxVideosPerUrl": 1,
-                # Its default datacenter proxies get refused too.
-                "proxyConfiguration": {
-                    "useApifyProxy": True,
-                    "apifyProxyGroups": ["RESIDENTIAL"],
-                },
+                "format": "audio", "audioFormat": "m4a", "audioQuality": "high",
+                "maxMinutes": MAX_DURATION_MINUTES,
             },
-            timeout=270,
+            timeout=270, allow_redirects=False,
         )
         res.raise_for_status()
         items = res.json()
-    except (requests.RequestException, ValueError) as e:
-        raise YouTubeBlocked(YOUTUBE_REFUSED) from e
-
-    item = items[0] if isinstance(items, list) and items else {}
-    if item.get("status") != "Success" or not item.get("audioFileUrl"):
-        raise YouTubeBlocked(YOUTUBE_REFUSED) from RuntimeError(f"Apify: {item.get('error')}")
-    # Only known now: the refused page never gave a length.
-    if (item.get("duration") or 0) > MAX_DURATION_MINUTES * 60:
-        raise UserError(
-            f"That song is over {MAX_DURATION_MINUTES} minutes. Try a shorter one."
-        )
-
-    path = os.path.join(tmpdir, "input_audio.m4a")
-    with requests.get(item["audioFileUrl"], stream=True, timeout=120) as r:
-        r.raise_for_status()
-        with open(path, "wb") as f:
-            for chunk in r.iter_content(1 << 20):
-                f.write(chunk)
+        item = items[0] if isinstance(items, list) and items else None
+        if not isinstance(item, dict):
+            raise YouTubeBlocked(YOUTUBE_REFUSED)
+        if (item.get("durationSeconds") or 0) > MAX_DURATION_MINUTES * 60:
+            raise UserError(
+                f"That song is over {MAX_DURATION_MINUTES} minutes. Try a shorter one."
+            )
+        url = item.get("fileUrl")
+        # Drop actor-supplied query credentials. Authenticate the validated
+        # record path only with our own bearer header.
+        if isinstance(url, str):
+            url = url.partition("?")[0]
+        if item.get("resultType") != "file" or not isinstance(url, str) or not re.fullmatch(
+            r"https://api[.]apify[.]com/v2/key-value-stores/[a-zA-Z0-9_-]+/records/[a-zA-Z0-9_.-]+[.]m4a", url
+        ):
+            raise YouTubeBlocked(YOUTUBE_REFUSED)
+        path = os.path.join(tmpdir, "input_audio.m4a")
+        with requests.get(url, headers=headers, stream=True, timeout=120, allow_redirects=False) as audio:
+            if audio.status_code != 200:
+                raise YouTubeBlocked(YOUTUBE_REFUSED)
+            with open(path, "wb") as f:
+                for chunk in audio.iter_content(1 << 20):
+                    if f.tell() + len(chunk) > 50 * 1024 * 1024:
+                        raise UserError("That download is over 50MB. Try a shorter song.")
+                    f.write(chunk)
+                if not f.tell():
+                    raise YouTubeBlocked(YOUTUBE_REFUSED)
+    except (requests.RequestException, ValueError, TypeError):
+        raise YouTubeBlocked(YOUTUBE_REFUSED) from None
     return {"title": item.get("title"), "requested_downloads": [{"filepath": path}]}
 
 
@@ -438,7 +440,7 @@ def _download_via_apify(video_id: str, tmpdir: str) -> dict:
 # every container on AWS, Azure and Oracle (where the A10s are) to sign in,
 # 21 of 21, and let most on Google Cloud through. It refuses an address, not
 # a video, and containers in one region often share an address, so the
-# stand-ins are in other regions. Apify, at 44–168 s and ~5–8¢ a song, is
+# stand-ins are in other regions. Apify is
 # for when every one is refused (see _fetch).
 FETCH_FUNCTION = dict(
     image=fetch_image, cloud="gcp", cpu=1.0, memory=1024, timeout=300, scaledown_window=60
@@ -700,7 +702,13 @@ def _fetch(
     site says."""
     from concurrent.futures import as_completed
 
-    got = fetch_link.remote(url)
+    try:
+        got = fetch_link.remote(url)
+    except Exception:
+        if not youtube_id:
+            raise
+        # A failed regional RPC should still get the alternate regions.
+        got = {"blocked": True}
     if got.get("blocked") and youtube_id:
         pool = ThreadPoolExecutor(len(FETCH_STAND_INS))
         tries = [pool.submit(fn.remote, url) for fn in FETCH_STAND_INS]
@@ -726,6 +734,7 @@ def _fetch(
         if "data" in result or (result.get("error") and not result.get("blocked")):
             got = result
     if got.get("blocked") and youtube_id:
+        print(json.dumps({"link_fallback": "apify"}))
         info = _download_via_apify(youtube_id, tmpdir)
         return info["requested_downloads"][0]["filepath"], info.get("title"), None
     if "error" in got:
@@ -1348,6 +1357,8 @@ def _separate(
                     input_path, title, duration = _fetch(url, youtube_id, tmpdir)
                 else:
                     input_path = os.path.join(tmpdir, "input_audio")
+                    if not 0 < s3.head_object(Bucket=bucket, Key=input_r2_key)["ContentLength"] <= 50 * 1024 * 1024:
+                        raise UserError("Upload must be a non-empty file up to 50MB.")
                     s3.download_file(bucket, input_r2_key, input_path)
                     duration = None
                     # The browser checks a file's length, but only if it can
@@ -1469,6 +1480,7 @@ def _separate(
                 beat_tracker,
             )
 
+            timings["stem_bytes"] = sum(map(len, mp3s.values()))
             stem_keys = {name: f"stems/{task_id}/{name}.mp3" for name in STEMS}
 
             def upload(name: str) -> None:

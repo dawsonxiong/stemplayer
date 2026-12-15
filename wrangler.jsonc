@@ -27,9 +27,15 @@
   // One LiveRelay per task relays the stems from the Modal job to the
   // browser while they're being encoded. In memory only; nothing is stored.
   "durable_objects": {
-    "bindings": [{ "name": "LIVE", "class_name": "LiveRelay" }],
+    "bindings": [
+      { "name": "LIVE", "class_name": "LiveRelay" },
+      { "name": "SONG_QUOTA", "class_name": "SongQuota" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRelay"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["LiveRelay"] },
+    { "tag": "v2", "new_sqlite_classes": ["SongQuota"] },
+  ],
 
   // Declaring the secrets makes local dev read them from process.env, which
   // `pnpm dev` fills from 1Password via `op run`, and warns if one is missing.

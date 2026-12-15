@@ -8,6 +8,8 @@ interface PresignedUrlOptions {
   method?: "GET" | "HEAD" | "PUT";
   contentType?: string;
   expiresIn?: number;
+  size?: number;
+  createOnly?: boolean;
 }
 
 export async function generatePresignedUrl({
@@ -16,6 +18,8 @@ export async function generatePresignedUrl({
   method = "GET",
   contentType,
   expiresIn = 3600,
+  size,
+  createOnly,
 }: PresignedUrlOptions): Promise<string> {
   if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
     throw new Error(
@@ -36,8 +40,14 @@ export async function generatePresignedUrl({
   const headers: Record<string, string> = {};
   if (contentType) headers["Content-Type"] = contentType;
 
-  const signed = await r2.sign(new Request(url, { method, headers }), {
-    aws: { signQuery: true },
+  // Sign the declared byte count before constructing a Request. The browser
+  // supplies Content-Length itself when XHR sends a File.
+  if (size !== undefined) headers["Content-Length"] = String(size);
+  if (createOnly) headers["If-None-Match"] = "*";
+  const signed = await r2.sign(url.toString(), {
+    method,
+    headers,
+    aws: { signQuery: true, allHeaders: method === "PUT" },
   });
 
   return signed.url;

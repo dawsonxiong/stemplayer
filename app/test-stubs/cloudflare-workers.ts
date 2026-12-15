@@ -33,6 +33,7 @@ const AUDIO_BUCKET = {
 };
 
 export const env = {
+  SONG_QUOTA: { getByName: (_ip: string) => ({ take: async (_action: string) => true }) },
   JOBS,
   AUDIO_BUCKET,
   MODAL_ENDPOINT: "https://modal.test",
