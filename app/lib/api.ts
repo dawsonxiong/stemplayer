@@ -51,17 +51,25 @@ export function hashFile(file: File): Promise<string> {
 }
 
 /** Either a fresh task to upload into, or the finished task for the same song. */
-export type UploadTicket = { taskId: string; uploadUrl: string } | { taskId: string; cached: true };
+export type UploadTicket =
+  | { taskId: string; uploadUrl: string; createOnly?: boolean }
+  | { taskId: string; reused: true }
+  | { taskId: string; cached: true };
 
-export async function requestUploadUrl(
+async function requestUploadUrl(
   file: File,
   hash: string | null,
-  model: SeparationModel = DEFAULT_MODEL,
+  model: SeparationModel,
+  signal: AbortSignal,
+  cacheOnly: boolean,
 ) {
   const res = await fetch("/api/upload", {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
+      createOnly: true,
+      cacheOnly,
       filename: file.name,
       contentType: file.type,
       fileSize: file.size,
@@ -71,7 +79,7 @@ export async function requestUploadUrl(
     }),
   });
   if (!res.ok) throw await failure(res, "Upload request failed");
-  return res.json() as Promise<UploadTicket>;
+  return res.json() as Promise<UploadTicket | { miss: true }>;
 }
 
 /** A task for a song link, or the finished task for the same song. Its title
@@ -93,8 +101,9 @@ export async function requestLinkTask(url: string, model: SeparationModel = DEFA
 export async function uploadFileToR2(
   uploadUrl: string,
   file: File,
-  onProgress?: (progress: number) => void,
-  signal?: AbortSignal,
+  onProgress: (progress: number) => void,
+  signal: AbortSignal,
+  createOnly = false,
 ): Promise<void> {
   const xhr = new XMLHttpRequest();
 
@@ -110,71 +119,98 @@ export async function uploadFileToR2(
     });
     xhr.addEventListener("error", () => reject(new Error("Upload failed")));
     xhr.addEventListener("abort", () => reject(new Error("Upload cancelled")));
-    signal?.addEventListener("abort", () => xhr.abort(), { once: true });
+
+    signal.throwIfAborted();
+    signal.addEventListener("abort", () => xhr.abort(), { once: true });
     xhr.open("PUT", uploadUrl);
-    xhr.setRequestHeader("Content-Type", file.type);
+    if (file.type) xhr.setRequestHeader("Content-Type", file.type);
+    if (createOnly) xhr.setRequestHeader("If-None-Match", "*");
     xhr.send(file);
   });
 }
 
-/** A song uploading since it was picked, before Split was pressed. */
-export type PickedUpload = {
-  /** The model its task, or the cached stems it found, are for. */
-  model: SeparationModel;
-  /** The task it went into, or the finished task for the same song. */
-  done: Promise<{ taskId: string; cached: boolean }>;
-  /** How far the upload has got, 0–100, and who to tell as it goes on. */
+type Prepared = { taskId: string; cached: boolean };
+type Transfer = {
+  controller: AbortController;
+  source?: string;
+  put?: Promise<void>;
   progress: number;
-  onProgress?: (progress: number) => void;
-  cancel: () => void;
+  onProgress?: (percent: number) => void;
 };
+const picks = new WeakMap<
+  File,
+  { model: SeparationModel; ticket: Promise<Prepared>; transfer: Transfer }
+>();
 
-const pickedUploads = new WeakMap<File, PickedUpload>();
-
-/** Uploads a picked song straight away, so that by the time Split is pressed
- *  it's usually in R2 already. Once per file and model: Split picks up the
- *  upload the pick started. A failed one is forgotten, so Split starts it
- *  again, and one for the other model is stopped, since its cache lookup
- *  was for the wrong stems. */
-export function uploadPicked(file: File, model: SeparationModel = DEFAULT_MODEL): PickedUpload {
-  const existing = pickedUploads.get(file);
+/** One original per pick. Serialize ticket lookups across model changes,
+ *  but let a different model hit its cache while the PUT is still running. */
+export function prepareUpload(file: File, model: SeparationModel) {
+  const existing = picks.get(file);
   if (existing?.model === model) return existing;
-  existing?.cancel();
-
-  const controller = new AbortController();
-  const upload: PickedUpload = {
-    model,
+  const pick: Transfer = existing?.transfer ?? {
+    controller: new AbortController(),
     progress: 0,
-    cancel: () => {
-      controller.abort();
-      forgetPicked(file);
-    },
-    done: (async () => {
-      // A failed hash only costs the cache hit, never the upload.
-      const hash = await hashFile(file).catch(() => null);
-      const ticket = await requestUploadUrl(file, hash, model);
-      if (!("uploadUrl" in ticket)) return { taskId: ticket.taskId, cached: true };
-      await uploadFileToR2(
+  };
+  const result = (async () => {
+    const hash = await hashFile(file).catch(() => null);
+    await existing?.ticket;
+    const { signal } = pick.controller;
+    signal.throwIfAborted();
+    if (pick.source && !hash) return { taskId: pick.source, cached: false };
+    const ticket = await requestUploadUrl(file, hash, model, signal, !!pick.source);
+    if ("cached" in ticket) return { taskId: ticket.taskId, cached: true };
+    if ("miss" in ticket) {
+      if (!pick.source) throw new Error("Missing upload ticket");
+      warmGpu({ model, hash: hash ?? undefined });
+      return { taskId: pick.source, cached: false };
+    }
+    pick.source = ticket.taskId;
+    if ("uploadUrl" in ticket) {
+      pick.put = uploadFileToR2(
         ticket.uploadUrl,
         file,
         (progress) => {
-          upload.progress = progress;
-          upload.onProgress?.(progress);
+          pick.progress = progress;
+          pick.onProgress?.(progress);
         },
-        controller.signal,
+        signal,
+        ticket.createOnly,
       );
-      return { taskId: ticket.taskId, cached: false };
-    })(),
-  };
-  upload.done.catch(() => pickedUploads.get(file) === upload && forgetPicked(file));
-  pickedUploads.set(file, upload);
-  return upload;
+      // A failed speculative transfer is retried when Split needs it.
+      pick.put.catch(() => {
+        if (picks.get(file)?.transfer === pick) picks.delete(file);
+      });
+    }
+    return { taskId: ticket.taskId, cached: false };
+  })();
+  const next = { model, ticket: result, transfer: pick };
+  picks.set(file, next);
+  result.catch(() => {
+    if (picks.get(file)?.transfer === pick) picks.delete(file);
+  });
+  return next;
 }
 
-/** Drops a file's upload, so the next uploadPicked starts a new one: after
- *  Split has taken its task (a retry needs a task of its own) or a failure. */
-export function forgetPicked(file: File): void {
-  pickedUploads.delete(file);
+export function cancelUpload(file: File | null) {
+  if (!file) return;
+  picks.get(file)?.transfer.controller.abort();
+  picks.delete(file);
+}
+
+/** Split consumes the ticket and follows the progress of the existing PUT. */
+export async function uploadSong(
+  file: File,
+  model: SeparationModel,
+  onProgress: (percent: number) => void,
+) {
+  const { ticket: pending, transfer: pick } = prepareUpload(file, model);
+  picks.delete(file);
+  pick.onProgress = onProgress;
+  onProgress(pick.progress);
+  const ticket = await pending;
+  if (!ticket.cached) await pick.put;
+  else pick.controller.abort();
+  return ticket;
 }
 
 /** Starts the GPU job, separating with `model`. With `live`, asks for the
@@ -216,7 +252,7 @@ interface JobStatus {
 
 export async function pollStatus(
   taskId: string,
-  onProgress?: (progress: number) => void,
+  onProgress: (progress: number) => void,
 ): Promise<JobStatus> {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
   let since = "";
@@ -284,14 +320,16 @@ let lastYouTubeWarm = 0;
 
 /** Starts a GPU for a song that's been picked but not yet split, so it's up
  *  sooner. Every 45 s at most, as the Modal API does: a link field calls this
- *  as it's typed, and a container stays up a minute after it's warmed.
+ *  as it's typed. A cached pick can skip the warmup entirely.
  *  With `youtube`, a song that downloads from YouTube (a YouTube, Spotify or
  *  Apple Music link) also starts the downloaders that stand in when YouTube
  *  refuses the first. */
 export function warmGpu({
+  hash,
+  link,
   youtube = false,
   model = DEFAULT_MODEL,
-}: { youtube?: boolean; model?: SeparationModel } = {}): void {
+}: { hash?: string; link?: string; youtube?: boolean; model?: SeparationModel } = {}): void {
   const now = Date.now();
   const gpu = now - (lastWarm.get(model) ?? 0) >= WARM_EVERY_MS;
   const standIns = youtube && now - lastYouTubeWarm >= WARM_EVERY_MS;
@@ -302,5 +340,9 @@ export function warmGpu({
   if (standIns) params.set("youtube", "1");
   if (model !== DEFAULT_MODEL) params.set("model", model);
   const query = params.toString() ? `?${params}` : "";
-  void fetch(`/api/warm${query}`, { method: "POST" }).catch(() => {});
+  void fetch(`/api/warm${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hash, link }),
+  }).catch(() => {});
 }

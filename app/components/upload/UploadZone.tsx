@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { type PickedUpload, uploadPicked, warmGpu } from "~/lib/api";
+import { cancelUpload, prepareUpload, warmGpu } from "~/lib/api";
 import { CLEANER_MODEL, DEFAULT_MODEL } from "~/lib/separation-model";
 import { preferredModel, setCleanerVocals, useCleanerVocals } from "~/lib/separation-pref";
 import { usePlayerStore } from "~/lib/store";
@@ -22,33 +22,33 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
   // The latest file picked, so one still being checked when another song is
   // picked doesn't land over it.
   const picked = useRef<File | null>(null);
-  // The file uploading since it was picked, until Split takes it. Replaced
-  // before then, its upload is stopped.
-  const uploading = useRef<{ file: File; upload: PickedUpload } | null>(null);
   const errorId = useId();
   const cleanerHintId = useId();
   const cleaner = useCleanerVocals();
 
   /** A link replaces a chosen file; there's only ever one song waiting. */
   const stageLink = useCallback((url: string) => {
-    picked.current = null;
     setError(null);
     setLink(url);
     if (url.trim()) {
+      cancelUpload(picked.current);
+      picked.current = null;
       setFile(null);
-      uploading.current?.upload.cancel();
-      uploading.current = null;
     }
     // A GPU takes seconds to start: start one while Split is still to press.
     // Not for an album or playlist, which Split turns away.
     const parsed = parseLink(url.trim());
     if (parsed && parsed.kind !== "collection")
-      warmGpu({ youtube: parsed.provider !== "soundcloud", model: preferredModel() });
+      warmGpu({
+        link: url.trim(),
+        youtube: parsed.provider !== "soundcloud",
+        model: preferredModel(),
+      });
   }, []);
 
   const split = useCallback(() => {
     if (file) {
-      uploading.current = null;
+      picked.current = null;
       setFile(null);
       onFileSelected(file);
       return;
@@ -66,6 +66,8 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
   }, [file, link, onFileSelected, onLinkSubmitted]);
 
   const stageFile = useCallback(async (chosen: File) => {
+    cancelUpload(picked.current);
+    setFile(null);
     picked.current = chosen;
     setError(null);
 
@@ -100,28 +102,21 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
     if (picked.current !== chosen) return;
     setFile(chosen);
     setLink("");
-    const model = preferredModel();
-    warmGpu({ model });
-    // Upload now rather than on Split, which then usually finds it done.
-    if (uploading.current?.file !== chosen) uploading.current?.upload.cancel();
-    uploading.current = { file: chosen, upload: uploadPicked(chosen, model) };
+    prepareUpload(chosen, preferredModel());
   }, []);
 
-  /** "Cleaner vocals": kept for this browser, and for a song already picked,
-   *  its upload starts again for the other model's cache, and a GPU readies
-   *  that model. */
+  /** Changing models only changes the cache lookup and warmup. */
   const toggleCleaner = useCallback(
     (on: boolean) => {
       setCleanerVocals(on);
       const model = on ? CLEANER_MODEL : DEFAULT_MODEL;
       if (file) {
-        warmGpu({ model });
-        uploading.current = { file, upload: uploadPicked(file, model) };
+        prepareUpload(file, model);
         return;
       }
       const parsed = parseLink(link.trim());
       if (parsed && parsed.kind !== "collection")
-        warmGpu({ youtube: parsed.provider !== "soundcloud", model });
+        warmGpu({ link: link.trim(), youtube: parsed.provider !== "soundcloud", model });
     },
     [file, link],
   );
@@ -202,9 +197,9 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
 
   const chooseFile = () => inputRef.current?.click();
   const removeFile = () => {
+    cancelUpload(picked.current);
+    picked.current = null;
     setFile(null);
-    uploading.current?.upload.cancel();
-    uploading.current = null;
   };
 
   return (

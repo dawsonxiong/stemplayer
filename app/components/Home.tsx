@@ -34,9 +34,8 @@ import { preferredModel } from "~/lib/separation-pref";
 import { LiveSession } from "~/lib/audio/live";
 import { liveEnabled } from "~/lib/audio/live-support";
 import {
-  forgetPicked,
   requestLinkTask,
-  uploadPicked,
+  uploadSong,
   triggerSeparation,
   pollStatus,
   fetchStemUrls,
@@ -208,13 +207,9 @@ export function Home() {
 
         if ("file" in input) {
           store.setStatus("uploading");
-          // Usually under way since the song was picked, and often finished.
-          const upload = uploadPicked(input.file, model);
-          store.setProcessingProgress(upload.progress);
-          upload.onProgress = (progress) => store.setProcessingProgress(progress);
-          const ticket = await upload.done;
-          // This task is used up now; trying again needs a fresh one.
-          forgetPicked(input.file);
+          const ticket = await uploadSong(input.file, model, (progress) =>
+            store.setProcessingProgress(progress),
+          );
           taskId = ticket.taskId;
           store.setTaskId(taskId);
 

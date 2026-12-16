@@ -10,6 +10,7 @@ import handler from "vinext/server/fetch-handler";
 import { TASK_ID, getJob, liveEnabled } from "../app/lib/jobs.server";
 import { secretMatches } from "../app/lib/utils/secret";
 
+export { SongQuota } from "./song-quota";
 export { LiveRelay } from "./live-relay";
 
 const LIVE_ROUTE = /^\/api\/live\/([^/]+)(\/ingest)?$/;

@@ -82,6 +82,8 @@ export async function POST(request: Request) {
   let ignored = false;
   const existing = await updateJob<{
     status: string;
+    r2Key?: string;
+    createOnly?: boolean;
     title?: string;
     link?: { provider: Provider; id: string };
     model?: SeparationModel;
@@ -120,6 +122,13 @@ export async function POST(request: Request) {
   const model = parseModel(existing.model) ?? DEFAULT_MODEL;
   if (status === "ready" && input_sha256 && SHA256.test(input_sha256)) {
     await env.JOBS.put(stemCacheKey(input_sha256, model), task_id);
+    if (existing.createOnly && existing.r2Key?.startsWith(`uploads/${task_id}/`)) {
+      await env.AUDIO_BUCKET.put(
+        `originals/${input_sha256}.json`,
+        JSON.stringify({ key: existing.r2Key }),
+        { httpMetadata: { contentType: "application/json" } },
+      );
+    }
   }
   // The link it came from, and for a matched song the video it was found as,
   // so pasting either again reuses these stems.

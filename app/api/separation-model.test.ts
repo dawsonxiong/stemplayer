@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 // The same module as cloudflare:workers here (vitest.config.ts), for its helpers.
-import { kvEntries, resetBindings } from "~/test-stubs/cloudflare-workers";
+import { env as testEnv, kvEntries, resetBindings } from "~/test-stubs/cloudflare-workers";
+import { POST as link } from "./link/route";
 import { POST as analyze } from "./analyze/[taskId]/route";
 import { POST as separate } from "./separate/route";
 import { POST as upload } from "./upload/route";
@@ -201,5 +202,100 @@ describe("/api/warm", () => {
   it("refuses a model that isn't on the list", async () => {
     expect((await warm(post("/api/warm?model=nope", null))).status).toBe(400);
     expect(modalCalls()).toHaveLength(0);
+  });
+});
+
+describe("upload safeguards", () => {
+  const file = {
+    filename: "test.mp3",
+    contentType: "audio/mpeg",
+    hash: HASH,
+    fileSize: 1000,
+    createOnly: true,
+  };
+  it.each([0, -1, 0.5, "1000", 52428801])(
+    "rejects a declared size of %s before warming",
+    async (fileSize) => {
+      expect((await upload(post("/api/upload", { ...file, fileSize }))).status).toBe(400);
+      expect(calls).toHaveLength(0);
+    },
+  );
+  it("signs the size, type and create-only condition and checks size before dispatch", async () => {
+    const ticket = (await (await upload(post("/api/upload", file))).json()) as {
+      taskId: string;
+      uploadUrl: string;
+    };
+    expect(new URL(ticket.uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toBe(
+      "content-length;content-type;host;if-none-match",
+    );
+    const res = await separate(post("/api/separate", { taskId: ticket.taskId }));
+    expect(res.status).toBe(409);
+    expect(modalCalls().filter((c) => c.url === env.MODAL_ENDPOINT)).toHaveLength(0);
+  });
+  it("serves cached YouTube links even when metadata is unavailable", async () => {
+    const taskId = await uploaded({ status: "ready", stems: { drums: "stems/test/drums.mp3" } });
+    await env.JOBS.put("link:htdemucs-mp3-192:youtube:dQw4w9WgXcQ", taskId);
+    const response = await link(post("/api/link", { url: "https://youtu.be/dQw4w9WgXcQ" }));
+    expect(await response.json()).toEqual({ taskId, cached: true });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain("r2.test");
+  });
+  it("only checks for cached stems when a pick has an upload in progress", async () => {
+    const quota = vi.spyOn(testEnv.SONG_QUOTA, "getByName");
+    const response = await upload(
+      post("/api/upload", { ...file, cacheOnly: true, model: "subroformer" }),
+    );
+    expect(await response.json()).toEqual({ miss: true });
+    expect(quota).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(0);
+    quota.mockRestore();
+  });
+  it("skips prewarm for cached files and stable links", async () => {
+    await env.JOBS.put(`hash:htdemucs-mp3-192:${HASH}`, "cached");
+    await env.JOBS.put("link:htdemucs-mp3-192:youtube:dQw4w9WgXcQ", "cached");
+    await warm(post("/api/warm", { hash: HASH }));
+    await warm(post("/api/warm?youtube=1", { link: "https://youtu.be/dQw4w9WgXcQ" }));
+    expect(calls).toHaveLength(0);
+  });
+  it("refuses new tickets at quota before signing or warming", async () => {
+    const quota = vi
+      .spyOn(testEnv.SONG_QUOTA, "getByName")
+      .mockReturnValueOnce({ take: async () => false });
+    expect((await upload(post("/api/upload", file))).status).toBe(429);
+    expect(calls).toHaveLength(0);
+    quota.mockRestore();
+  });
+  it("reuses an original across models only under the hash Modal verified", async () => {
+    const { taskId } = (await (await upload(post("/api/upload", file))).json()) as {
+      taskId: string;
+    };
+    expect(await env.AUDIO_BUCKET.get(`originals/${HASH}.json`)).toBeNull();
+    const verified = "c".repeat(64);
+    const ready = post(
+      "/api/webhook",
+      { task_id: taskId, status: "ready", input_sha256: verified, stems: {} },
+      { "x-webhook-secret": env.WEBHOOK_SECRET },
+    );
+    expect((await webhook(ready)).ok).toBe(true);
+    expect(await env.AUDIO_BUCKET.get(`originals/${HASH}.json`)).toBeNull();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(null, { headers: { "content-length": "1000" } }),
+    );
+    const reused = (await (
+      await upload(post("/api/upload", { ...file, hash: verified, model: "subroformer" }))
+    ).json()) as { taskId: string };
+    expect(reused).toEqual({ taskId: expect.any(String), reused: true });
+    expect(await getJob(reused.taskId)).toMatchObject({
+      r2Key: `uploads/${taskId}/input.mp3`,
+      model: "subroformer",
+    });
+  });
+  it("dispatches simultaneous submissions only once", async () => {
+    const taskId = await uploaded();
+    await Promise.all([
+      separate(post("/api/separate", { taskId })),
+      separate(post("/api/separate", { taskId })),
+    ]);
+    expect(modalCalls()).toHaveLength(1);
   });
 });

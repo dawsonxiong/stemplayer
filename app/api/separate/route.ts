@@ -1,5 +1,7 @@
 import { env } from "cloudflare:workers";
-import { getJob, liveEnabled, putJob } from "~/lib/jobs.server";
+import { getJob, liveEnabled, putJob, updateJob } from "~/lib/jobs.server";
+import { generatePresignedUrl } from "~/lib/utils/presigned";
+import { allowed } from "~/lib/quota.server";
 import { SEPARATIONS_PER_HOUR } from "~/lib/constants";
 import type { FetchSpec } from "~/lib/links.server";
 import { DEFAULT_MODEL, parseModel, type SeparationModel } from "~/lib/separation-model";
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
   const jobData = await getJob<{
     status: string;
     r2Key?: string;
+    fileSize?: number;
     fetch?: FetchSpec;
     model?: SeparationModel;
     createdAt: number;
@@ -34,22 +37,31 @@ export async function POST(request: Request) {
     return Response.json({ status: jobData.status, live: false });
   }
 
-  // Approximate per-IP limit. KV is eventually consistent, so a burst can
-  // slip a request or two past it; that is fine for abuse protection.
-  const ip = request.headers.get("cf-connecting-ip") ?? "local";
-  const rateKey = `rl:${ip}:${Math.floor(Date.now() / 3_600_000)}`;
-  const used = Number((await env.JOBS.get(rateKey)) ?? 0);
-  if (used >= SEPARATIONS_PER_HOUR) {
+  // A ticket alone does not prove that a file was uploaded. Use the same
+  // remote R2 endpoint as the browser even during local development.
+  if (jobData.r2Key && jobData.fileSize !== undefined) {
+    const head = await generatePresignedUrl({
+      env,
+      key: jobData.r2Key,
+      method: "HEAD",
+      expiresIn: 60,
+    });
+    const res = await fetch(head, { method: "HEAD" });
+    if (!res.ok || Number(res.headers.get("content-length")) !== jobData.fileSize)
+      return Response.json({ error: "Upload incomplete. Choose the file again." }, { status: 409 });
+  }
+  if (!(await allowed(request, "split"))) {
     return Response.json(
-      {
-        error: `Limit of ${SEPARATIONS_PER_HOUR} tracks an hour reached. Try again later.`,
-      },
+      { error: `Limit of ${SEPARATIONS_PER_HOUR} tracks an hour reached. Try again later.` },
       { status: 429 },
     );
   }
-  await env.JOBS.put(rateKey, String(used + 1), { expirationTtl: 3600 });
 
-  await putJob(taskId, { ...jobData, model, status: "processing", progress: 0 });
+  const claimed = await updateJob<typeof jobData>(taskId, (job) =>
+    job.status === "uploaded" ? { ...job, model, status: "processing", progress: 0 } : null,
+  );
+  if (claimed?.status !== "uploaded")
+    return Response.json({ status: claimed?.status ?? "error", live: false });
 
   // Only task metadata goes to Modal. R2 creds and the webhook secret live in
   // Modal secrets; the bearer token proves the call came from this Worker.
