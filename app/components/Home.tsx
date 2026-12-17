@@ -570,7 +570,7 @@ export function Home() {
           <Device audioEngine={audioEngine} />
           {/* Under the device it recolours, out of the way while the steps show. */}
           {!busy && (
-            <div className="panel-in relative z-10 mt-8">
+            <div className="relative z-10 mt-8">
               <ColorPicker />
             </div>
           )}
@@ -615,7 +615,7 @@ export function Home() {
 
           {status === "ready" && finishing && (
             <p role="status" className="flex items-center gap-2 text-caption text-ink-muted">
-              <span aria-hidden="true" className="step-pulse size-2 rounded-full bg-led-magenta" />
+              <span aria-hidden="true" className="animate-pulse size-2 rounded-full bg-led-magenta" />
               Finishing separation…
             </p>
           )}
@@ -623,7 +623,7 @@ export function Home() {
           {/* Plain rows under the transport, lined up on the same label column
               as the effect sliders below. */}
           {status === "ready" && (
-            <div className="panel-in flex w-full flex-col gap-3">
+            <div className="animate-enter flex w-full flex-col gap-3">
               <SectionControl audioEngine={audioEngine} />
               <LoopLength audioEngine={audioEngine} />
               <MasterVolume audioEngine={audioEngine} />

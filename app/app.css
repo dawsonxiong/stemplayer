@@ -82,6 +82,37 @@
   --radius-panel: 0.75rem;
   --radius-row: 0.5rem;
   --radius-key: 0.25rem;
+
+  /* Motion. Most of the app doesn't move: menus, rows and keyboard actions
+     appear at once, as a device's would. Durations use Tailwind's numbers:
+     150 for hover and press, 200 for a switch, 300 for a crossfade or a fill.
+     Nothing runs past 300 ms except the one looping pulse. */
+  --ease-*: initial;
+  /* Things arriving or settling: starts fast, lands soft (a quint). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Something already on screen changing, and the pulse. */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-*: initial;
+  /* The page moving to its next stage (the steps, then the player) rises in
+     once. Nothing else uses it. */
+  --animate-enter: enter 220ms var(--ease-out) both;
+  /* The one rhythm for anything waiting: the loader's dots, the active
+     step's LED, the scrubber while buffering. LedDots staggers it by a
+     quarter of the 1200 ms, so change them together. */
+  --animate-pulse: pulse 1200ms var(--ease-in-out) infinite;
+
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
 }
 
 /* Buttons. Colour classes set alongside one of these override its colours. */
@@ -395,62 +426,4 @@ label,
   background: var(--slider-color);
   border: none;
   cursor: pointer;
-}
-
-/* Device loader: a pulse runs along the four LED dots. Delays are set per
-   dot inline. */
-@keyframes led-boot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.2;
-  }
-  25% {
-    opacity: 1;
-  }
-}
-.led-boot {
-  animation: led-boot 1200ms ease-in-out infinite both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .led-boot {
-    animation: none;
-    opacity: 0.85;
-  }
-}
-
-/* The active step's LED breathes while that stage runs. */
-@keyframes step-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-.step-pulse {
-  animation: step-pulse 1400ms ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .step-pulse {
-    animation: none;
-  }
-}
-
-/* Panels below the device swap as the song moves through upload, processing
-   and playback; each fades up into place instead of popping in. */
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-.panel-in {
-  animation: panel-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@media (prefers-reduced-motion: reduce) {
-  .panel-in {
-    animation: none;
-  }
 }

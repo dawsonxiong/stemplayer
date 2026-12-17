@@ -96,7 +96,7 @@ function OnMount({ run }: { run: () => void }) {
 
 const NO_3D_NOTE = "The 3D view couldn’t start. Mixing should still work.";
 
-const HANDOFF_MS = 500;
+const HANDOFF_MS = 300;
 
 export function DeviceScene({
   volumes,

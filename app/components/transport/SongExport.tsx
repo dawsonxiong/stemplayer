@@ -102,7 +102,7 @@ export function ExportStatus({ exporter }: { exporter: SongExport }) {
   return (
     <p
       aria-live="polite"
-      className={`panel-in flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-caption lg:justify-start ${error ? "text-magenta-ink" : "text-ink-muted"}`}
+      className={`flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-caption lg:justify-start ${error ? "text-magenta-ink" : "text-ink-muted"}`}
     >
       {busy ? (
         <>

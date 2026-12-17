@@ -152,7 +152,7 @@ export function SongMenu({
           id={menuId}
           role="menu"
           aria-label="Song options"
-          className="panel-in absolute top-full right-0 z-30 mt-1 flex w-56 flex-col rounded-panel border border-line-strong bg-page p-1"
+          className="absolute top-full right-0 z-30 mt-1 flex w-56 flex-col rounded-panel border border-line-strong bg-page p-1"
         >
           {groups.map((group, g) => (
             <Group key={group[0].label} first={g === 0}>
