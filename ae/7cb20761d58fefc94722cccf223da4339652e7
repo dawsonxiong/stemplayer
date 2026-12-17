@@ -1,0 +1,109 @@
+tests/e2e/sections.spec.ts
+  s_c2d00b7a224959::t_80a57c05950882 51,53,56
+  s_c2d00b7a224959::t_6a78e3c28ea630 57-58
+tests/e2e/effects.spec.ts
+  s_c2d00b7a224959::t_5504c634082f66 81-83,85,92,96,98
+app/lib/utils/title.test.ts
+  s_c2d00b7a224959::t_d7836a615d2ab9 1-58,62-75
+  s_c2d00b7a224959::t_3033c8035a1663 59-61
+app/api/separation-model.test.ts
+  s_c9600eb3c7d7e7::t_f1406650822c82 197,258-261
+app/components/device/DeviceCanvas.tsx
+  s_c2d00b7a224959::t_697e1a5f98616e 1-8,325-329,349-372,425-428,438-446,538,543-544,552,554-555,582-584
+  s_c2d00b7a224959::t_832023da91c6a8 449-482,485-489,491-537
+app/lib/links.server.ts
+  s_c2d00b7a224959::t_3033c8035a1663 11-17
+  s_c2d00b7a224959::t_551daafd4097ea 194-195
+  s_c2d00b7a224959::t_60348a46cc6720 81,85,187-193,196-207
+AGENTS.md
+  s_c2d00b7a224959::t_ecaf40884fb978 55
+  s_c9600eb3c7d7e7::t_d1a2c9c3f06970 85-86
+  s_c2d00b7a224959::t_80a57c05950882 31,47
+tests/e2e/upload.spec.ts
+  s_c9600eb3c7d7e7::t_3fbeaed141d7b9 51-56,61-63
+app/components/upload/ProcessingSteps.tsx
+  s_c2d00b7a224959::t_e7c76ff8dc965e 36-37,56-67,94,101
+  s_c2d00b7a224959::t_344d9c08d4f6fb 133-134,141
+  s_c2d00b7a224959::t_920607340c5b9a 160
+  s_c9600eb3c7d7e7::t_3fbeaed141d7b9 9-10,15,93,95-97,102-110,116-121,126-132,148-149
+app/components/Home.tsx
+  s_c2d00b7a224959::t_20a7d23efb4ae5 267
+  s_c2d00b7a224959::t_dfcde936710ea8 561
+  s_c2d00b7a224959::t_016ee4a604b4b1 718
+  s_c2d00b7a224959::t_86577286f47082 3,11-12,30,113-115,416,439-470,496,675,678-680,682-705,712-717,719,743
+  s_c9600eb3c7d7e7::t_3fbeaed141d7b9 140-144,173-178,233-237
+  s_c9600eb3c7d7e7::t_4855ccb710e0b6 32,39,105,145-150,169,194,198-199,251-253,259,300,616-621
+  s_c2d00b7a224959::t_3033c8035a1663 733-735
+  s_c2d00b7a224959::t_dfa27c7ba2dd60 70-72,75-76,155,158,162-163,229,247,261,266,268-270,320-323
+  s_c2d00b7a224959::t_4a2152b7bb3573 73-74,265
+  s_c2d00b7a224959::t_8adf7b06715dbb 29,676-677,681,706-711,720-732,736-742
+  s_c2d00b7a224959::t_832023da91c6a8 506,510
+  s_c2d00b7a224959::t_a9734803261aa1 271,744-746
+app/hooks/useKeyboardShortcuts.ts
+  s_c2d00b7a224959::t_80a57c05950882 5-6,10,148-149,151
+tests/e2e/pitch.spec.ts
+  s_c2d00b7a224959::t_80a57c05950882 67
+app/components/transport/SongMenu.tsx
+  s_c2d00b7a224959::t_86577286f47082 184-187
+  s_c2d00b7a224959::t_23e970c58b953a 21-22,103,161,164
+  s_c2d00b7a224959::t_10c9d253d9a6bc 1-20,23-102,104-157,159-160,162-163,165-183,188-191
+  s_c2d00b7a224959::t_3ab6e66ed1a303 158
+app/components/device/MasterVolume.tsx
+  s_c2d00b7a224959::t_80a57c05950882 145
+tests/e2e/export.spec.ts
+  s_c2d00b7a224959::t_5504c634082f66 57-61,69,101-102,105
+  s_c2d00b7a224959::t_e482761d71ab56 55-56
+app/lib/utils/title.ts
+  s_c2d00b7a224959::t_60348a46cc6720 14-41,55-62,65-68,70-75,105-111
+  s_c2d00b7a224959::t_551daafd4097ea 42-54,63-64
+tests/e2e/live-analysis.spec.ts
+  s_c9600eb3c7d7e7::t_f1406650822c82 55-57,59-66,124-129
+  s_c9600eb3c7d7e7::t_3fbeaed141d7b9 140-141,144
+  s_c9600eb3c7d7e7::t_b1f9b1eec48f8b 130
+app/lib/api.ts
+  s_c9600eb3c7d7e7::t_4855ccb710e0b6 205,212-214,323,327-328,334-335,359,367
+  s_c9600eb3c7d7e7::t_3fbeaed141d7b9 215,324-326,329-333,363-366
+app/components/transport/SongExport.tsx
+  s_c2d00b7a224959::t_7944210c70d269 1-64,66,69-111,115-147
+  s_c2d00b7a224959::t_3ab6e66ed1a303 65,67-68
+  s_c2d00b7a224959::t_86577286f47082 112-114
+app/api/warm/route.ts
+  s_c9600eb3c7d7e7::t_4855ccb710e0b6 28
+app/lib/sections.ts
+  s_c2d00b7a224959::t_80a57c05950882 70
+app/lib/history.ts
+  s_c2d00b7a224959::t_23e970c58b953a 49-55
+app/lib/store.ts
+  s_c9600eb3c7d7e7::t_4855ccb710e0b6 29,32-33,135,137-138
+  s_c2d00b7a224959::t_e7c76ff8dc965e 12,30-31,136
+  s_c2d00b7a224959::t_4a2152b7bb3573 13
+app/components/transport/KeyboardShortcuts.tsx
+  s_c2d00b7a224959::t_80a57c05950882 11,19
+  s_c2d00b7a224959::t_cab0c06c2a0d8f 1,24-29,31-36,38-46,48-59,70-74,76-83,85-87
+  s_c2d00b7a224959::t_86577286f47082 60-69
+  s_c2d00b7a224959::t_7366e43052fa5f 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae7cb20761d58fefc94722cccf223da4339652e7",
+  "prompts": {},
+  "sessions": {
+    "s_c2d00b7a224959": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82908a98-29d0-481d-a7b4-6bb1f2f313d9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_c9600eb3c7d7e7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26d19-a992-7e90-a6d4-a18600b9153e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
