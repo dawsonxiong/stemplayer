@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { Device } from "~/components/device/Device";
 import { ColorPicker } from "~/components/device/ColorPicker";
@@ -8,11 +8,10 @@ import { DeviceIcon } from "~/components/device/DeviceIcon";
 import { LoopLength, KeyControl, MasterVolume } from "~/components/device/MasterVolume";
 import { TransportBar } from "~/components/transport/TransportBar";
 import { TempoKey } from "~/components/transport/TempoKey";
-import { ExportMenu } from "~/components/transport/ExportMenu";
-import { KeyboardShortcuts } from "~/components/transport/KeyboardShortcuts";
+import { ExportStatus, useSongExport } from "~/components/transport/SongExport";
+import { SongMenu } from "~/components/transport/SongMenu";
 import { SpeedControl } from "~/components/transport/SpeedControl";
 import { SectionControl } from "~/components/transport/SectionControl";
-import { ResetEverything } from "~/components/transport/ResetEverything";
 import { setPower } from "~/lib/mix";
 import { EffectsPanel } from "~/components/effects/EffectsPanel";
 import { UploadZone } from "~/components/upload/UploadZone";
@@ -27,24 +26,23 @@ import { useSavedEffects } from "~/hooks/useSavedEffects";
 import { usePlayerStore, type Source, type Stage } from "~/lib/store";
 import { MODEL_URL } from "~/lib/model";
 import { trackDetails } from "~/lib/utils/format";
-import { splitArtist, titleFromFilename } from "~/lib/utils/title";
-import { findTrack, forgetTrack, rememberTrack } from "~/lib/history";
+import { splitArtist, swapArtist, titleFromFilename } from "~/lib/utils/title";
+import { findTrack, forgetTrack, rememberTrack, renameTrack } from "~/lib/history";
 import { parseLink } from "~/lib/links";
+import { CLEANER_MODEL } from "~/lib/separation-model";
 import { preferredModel } from "~/lib/separation-pref";
 import { LiveSession } from "~/lib/audio/live";
 import { liveEnabled } from "~/lib/audio/live-support";
 import {
   requestLinkTask,
   uploadSong,
+  linkWarmup,
   triggerSeparation,
   pollStatus,
   fetchStemUrls,
   TrackNotFoundError,
   UserFacingError,
 } from "~/lib/api";
-
-/** Shortest time the "Get song" step stays lit. */
-const MIN_LOOKUP_MS = 1000;
 
 // Said in the product's voice: what happened, then what to do.
 const EXPIRED_ERROR = "That song is no longer available. Drop it again to split it.";
@@ -68,6 +66,13 @@ function stageError(stage: Stage): string {
       return "The stems are ready but didn’t load.";
   }
 }
+
+// A song split before loads in a second or so, which flashed its steps past
+// too fast to read. Each of them stays up at least this long instead, so it's
+// clear the song was recognised rather than split again.
+const REUSED_FIRST_MS = 800;
+const REUSED_LOAD_MS = 1000;
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Adds the loaded song to this browser's history. */
 function remember(taskId: string) {
@@ -97,12 +102,16 @@ export function Home() {
   const isOn = usePlayerStore((s) => s.isOn);
   const uploadStage = usePlayerStore((s) => s.stage);
   const matchedVideo = usePlayerStore((s) => s.matchedVideo);
+  const finishing = usePlayerStore((s) => s.live);
   const canRetry = usePlayerStore((s) => s.canRetry);
   /** Runs the last split or load again, for the "Try again" button. */
   const retry = useRef<(() => void) | null>(null);
   /** Bumped by every split, load and "Load another song", so a split that's
    *  been left behind, still finishing in the background, keeps quiet. */
   const run = useRef(0);
+
+  const exporter = useSongExport(audioEngine);
+  const [renaming, setRenaming] = useState(false);
 
   useKeyboardShortcuts(audioEngine);
   useSongAnalysis(audioEngine);
@@ -128,28 +137,45 @@ export function Home() {
       const model = preferredModel();
       const store = usePlayerStore.getState();
       store.reset();
-      store.setSource(source);
+      usePlayerStore.setState({
+        source,
+        cleanerSplit: model === CLEANER_MODEL,
+        startingLive: live,
+      });
+      const warming = () => {
+        if (current()) usePlayerStore.setState({ warming: true });
+      };
+      const filesOnly = () => {
+        if (current()) usePlayerStore.setState({ startingLive: false });
+      };
       // A link's title comes from its site; until then, the steps stand alone.
       if ("file" in input) store.setTrackTitle(titleFromFilename(input.file.name));
       store.setTrackDate(Date.now());
       let stage: Stage = source === "file" ? "upload" : "lookup";
+      let enteredAt = Date.now();
       const enter = (next: Stage) => {
         stage = next;
+        enteredAt = Date.now();
         store.setStage(next);
         store.setProcessingProgress(0);
       };
+      /** Waits until the current step has been up for `ms`. */
+      const holdStep = (ms: number) => pause(Math.max(0, enteredAt + ms - Date.now()));
 
       /** Plays the song from its live stream once enough of it has arrived,
        *  while `separate` waits for the finished files: whichever comes
        *  first. The files still finish the job either way. */
-      let liveOpened = false;
       const startLive = (taskId: string, started: ReturnType<typeof triggerSeparation>) => {
-        if (!live || !audioEngine || liveOpened) return;
-        liveOpened = true;
+        if (!live || !audioEngine) return;
         const session = new LiveSession(taskId);
         // A server with live playback off says so: stop asking.
         started.then(
-          (res) => !res.live && session.close(),
+          (res) => {
+            if (!res.live) {
+              filesOnly();
+              session.close();
+            }
+          },
           () => session.close(),
         );
         audioEngine.loadLive(session, { autoplay: usePlayerStore.getState().isOn }).then(
@@ -165,16 +191,12 @@ export function Home() {
             store.setPlaying(audioEngine.isPlaying);
           },
           // The finished files load instead.
-          () => {},
+          filesOnly,
         );
       };
 
-      /** Starts the GPU job (unless `started` already has) and waits for it,
-       *  lighting each step as it goes. */
-      const separate = async (
-        taskId: string,
-        started = triggerSeparation(taskId, { live, model }),
-      ) => {
+      const separate = async (taskId: string) => {
+        const started = triggerSeparation(taskId, { live, model });
         enter("start");
         store.setStatus("processing");
         startLive(taskId, started);
@@ -204,11 +226,15 @@ export function Home() {
         let taskId: string;
         // A fresh split's last status says what to load; a cached one asks.
         let finished: Awaited<ReturnType<typeof separate>> | undefined;
+        let reused = false;
 
         if ("file" in input) {
           store.setStatus("uploading");
-          const ticket = await uploadSong(input.file, model, (progress) =>
-            store.setProcessingProgress(progress),
+          const ticket = await uploadSong(
+            input.file,
+            model,
+            (progress) => store.setProcessingProgress(progress),
+            warming,
           );
           taskId = ticket.taskId;
           store.setTaskId(taskId);
@@ -218,28 +244,29 @@ export function Home() {
             finished = await separate(taskId);
           } else {
             store.setStatus("processing");
+            reused = true;
           }
         } else {
           store.setStatus("processing");
-          // The lookup is usually instant, which flashed the step past unread.
-          // Hold it long enough to see; a slow lookup isn't held any longer.
-          // Only the step is held: the job starts as soon as there's a task.
-          const shown = new Promise((r) => setTimeout(r, MIN_LOOKUP_MS));
+          void linkWarmup(input.url, model)?.then((requested) => {
+            if (requested && stage === "lookup") warming();
+          });
           const ticket = await requestLinkTask(input.url, model);
           taskId = ticket.taskId;
           store.setTaskId(taskId);
           if (!("cached" in ticket)) {
             if (ticket.title) store.setTrackTitle(ticket.title);
-            const started = triggerSeparation(taskId, { live, model });
-            started.catch(() => {}); // reported by separate, after the hold
-            // Now rather than after the hold, so the relay starts out near the
-            // person, not near Modal.
-            startLive(taskId, started);
-            await shown;
-            finished = await separate(taskId, started);
+            finished = await separate(taskId);
           } else {
-            await shown;
+            reused = true;
           }
+        }
+
+        // Split before: swap to its shorter steps at once, then let the first read.
+        if (reused) {
+          usePlayerStore.setState({ reused: true });
+          await holdStep(REUSED_FIRST_MS);
+          if (!current()) return;
         }
 
         if (!current()) return;
@@ -270,6 +297,7 @@ export function Home() {
         if (live) audioEngine?.dispose();
 
         // Set before loading, so a reload retries the load and not the GPU run.
+        filesOnly();
         enter("load");
         setTrackParam(taskId);
         const {
@@ -289,6 +317,10 @@ export function Home() {
         // A cached song keeps its original date.
         if (createdAt) store.setTrackDate(createdAt);
         remember(taskId);
+        if (reused) {
+          await holdStep(REUSED_LOAD_MS);
+          if (!current()) return;
+        }
 
         store.setStatus("ready");
         store.setStage(null);
@@ -381,6 +413,7 @@ export function Home() {
   }, [trackTitle, status]);
 
   const handleNewTrack = useCallback(() => {
+    setRenaming(false);
     run.current++;
     audioEngine?.dispose();
     usePlayerStore.getState().reset();
@@ -403,11 +436,38 @@ export function Home() {
   const trackHeading = hasTrack && (
     // Centred and larger on phones, where it heads the page above the
     // device; left-aligned at the head of the controls on wide screens.
-    <div className="flex flex-col items-center gap-1.5 text-center lg:items-start lg:text-left">
-      <p className="line-clamp-3 font-display text-headline text-balance wrap-break-word text-ink lg:text-display">
-        {songTitle}
-      </p>
-      {artist && <p className="line-clamp-1 text-body text-ink-muted">{artist}</p>}
+    <div className="relative flex flex-col items-center gap-1.5 text-center lg:items-start lg:text-left">
+      {/* Clear of the ⋯ button in the corner: both sides on phones, so the
+          title stays centred; the right on wide screens. */}
+      {renaming ? (
+        <RenameField
+          title={trackTitle}
+          onDone={(next) => {
+            setRenaming(false);
+            const { taskId } = usePlayerStore.getState();
+            if (!next || next === trackTitle) return;
+            usePlayerStore.getState().setTrackTitle(next);
+            if (taskId) renameTrack(taskId, next);
+          }}
+        />
+      ) : (
+        <>
+          <p className="line-clamp-3 px-10 font-display text-headline text-balance wrap-break-word text-ink lg:pr-12 lg:pl-0 lg:text-display">
+            {songTitle}
+          </p>
+          {artist && <p className="line-clamp-1 text-body text-ink-muted">{artist}</p>}
+        </>
+      )}
+      {status === "ready" && !renaming && (
+        <div className="absolute top-0 right-0 lg:top-1 lg:-right-2">
+          <SongMenu
+            audioEngine={audioEngine}
+            exporter={exporter}
+            onRename={() => setRenaming(true)}
+            onNewTrack={handleNewTrack}
+          />
+        </div>
+      )}
       {status === "ready" ? (
         <>
           <p className="text-caption text-ink-muted tabular-nums">
@@ -433,6 +493,7 @@ export function Home() {
               </a>
             </p>
           )}
+          <ExportStatus exporter={exporter} />
         </>
       ) : (
         // An upload's steps say what's happening; a reopened song has
@@ -442,11 +503,11 @@ export function Home() {
     </div>
   );
 
-  // The device canvas spills below its box so its shadow can fade out;
+  // The device canvas spills below and beside its box so its shadow can fade out;
   // <main> clips that so it never adds a scrollbar.
   return (
     <main
-      className={`relative z-10 flex min-h-screen flex-col overflow-y-clip items-center px-4 pt-5 sm:pt-6 lg:px-10 lg:pt-8 ${status === "ready" ? "transport-dock-space lg:pb-12" : "pb-8 sm:pb-12"}`}
+      className={`relative z-10 flex min-h-screen flex-col overflow-clip items-center px-4 pt-5 sm:pt-6 lg:px-10 lg:pt-8 ${status === "ready" ? "transport-dock-space lg:pb-12" : "pb-8 sm:pb-12"}`}
     >
       {/* Past the device's sliders and swatches, straight to the song and
           its controls. Shown only while focused. */}
@@ -497,7 +558,7 @@ export function Home() {
         className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16`}
       >
         {trackHeading && (
-          <div className="relative z-10 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none">
+          <div className="relative z-20 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none">
             {trackHeading}
           </div>
         )}
@@ -552,6 +613,12 @@ export function Home() {
             </p>
           )}
 
+          {status === "ready" && finishing && (
+            <p role="status" className="flex items-center gap-2 text-caption text-ink-muted">
+              <span aria-hidden="true" className="step-pulse size-2 rounded-full bg-led-magenta" />
+              Finishing separation…
+            </p>
+          )}
           <TransportBar audioEngine={audioEngine} />
           {/* Plain rows under the transport, lined up on the same label column
               as the effect sliders below. */}
@@ -599,20 +666,81 @@ export function Home() {
           {status === "idle" && (
             <HistoryList onOpen={(entry) => void openTrack(entry.taskId, entry.title)} />
           )}
-
-          {status === "ready" && (
-            <footer className="mt-4 flex w-full flex-wrap items-center gap-x-3 gap-y-5">
-              <button type="button" onClick={handleNewTrack} className="btn-secondary">
-                Load another song
-              </button>
-              <ResetEverything audioEngine={audioEngine} />
-              <ExportMenu audioEngine={audioEngine} />
-              <KeyboardShortcuts />
-            </footer>
-          )}
         </div>
       </div>
     </main>
+  );
+}
+
+/** The song's name as a field, with the artist in it ("Artist – Title"), so
+ *  both can be changed. Enter or leaving it saves; Escape keeps the old one.
+ *  Swap turns a name that has them the wrong way round. */
+function RenameField({ title, onDone }: { title: string; onDone: (next: string | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const done = useRef(false);
+  const [swappable, setSwappable] = useState(() => swapArtist(title) !== null);
+  const finish = (next: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(next);
+  };
+
+  useEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+
+  return (
+    <form
+      className="w-full"
+      onSubmit={(e) => {
+        e.preventDefault();
+        finish(input.current?.value.trim() ?? null);
+      }}
+    >
+      <input
+        ref={input}
+        defaultValue={title}
+        aria-label="Song name"
+        maxLength={200}
+        onChange={(e) => setSwappable(swapArtist(e.currentTarget.value) !== null)}
+        onBlur={(e) => {
+          // Into Swap is still renaming.
+          if (e.currentTarget.form?.contains(e.relatedTarget)) return;
+          finish(e.currentTarget.value.trim());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            finish(null);
+          }
+        }}
+        className="w-full rounded-row border border-line-strong bg-transparent px-2 py-1 text-center font-display text-headline text-ink outline-none focus:border-ink lg:-ml-2 lg:text-left lg:text-display"
+      />
+      <div className="mt-1.5 flex items-center justify-center gap-3 text-caption text-ink-muted lg:justify-between">
+        <p>Enter to save, Esc to cancel.</p>
+        {swappable && (
+          <button
+            type="button"
+            // Keeps the field focused, so the click isn't a blur that saves.
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              const field = input.current;
+              const swapped = field && swapArtist(field.value);
+              if (!field || !swapped) return;
+              field.value = swapped;
+              field.focus();
+              // From the start, where the artist now is, not scrolled to the end.
+              field.setSelectionRange(0, 0);
+              field.scrollLeft = 0;
+            }}
+            className="text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink"
+          >
+            Swap artist and title
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
 

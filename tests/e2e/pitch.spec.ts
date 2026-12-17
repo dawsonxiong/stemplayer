@@ -64,7 +64,7 @@ test("transposes the song and shows where it takes the key", async ({ page }) =>
   await page.keyboard.press("]");
   await page.keyboard.press("]");
   expect(Math.abs((await peakHz(page)) - 82.5)).toBeLessThan(1.5);
-  await page.keyboard.press("k");
+  await page.getByRole("button", { name: "Keep pitch" }).click();
   await expect(page.getByRole("button", { name: "Keep pitch" })).toHaveAttribute(
     "aria-pressed",
     "true",

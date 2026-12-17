@@ -48,10 +48,19 @@ test("picking starts a single PUT, and Split waits for it across model changes",
   await expect.poll(() => tickets.length).toBe(2);
   expect(tickets[1]).toMatchObject({ model: "subroformer", cacheOnly: true });
   await page.getByRole("button", { name: "Split" }).click();
+  const active = page.locator('ol[aria-label="Progress"] li[data-state="active"]');
+  await expect(active).toHaveCount(2);
+  await expect(active.nth(1)).toContainText("Starting GPU");
+  await expect(page.getByRole("listitem").filter({ hasText: "Separating stems" })).toContainText(
+    "~8 s",
+  );
   expect(jobs).toHaveLength(0);
   release();
   await expect.poll(() => jobs.length).toBe(1);
   expect(jobs[0]).toMatchObject({ taskId: "picked", model: "subroformer" });
+  await expect(active).toHaveCount(1);
+  await expect(active).toContainText("Separating stems");
+  await expect(page.getByText("Loading stems")).toBeVisible();
   expect(puts).toEqual(["*"]);
   expect(tickets).toHaveLength(2);
 });

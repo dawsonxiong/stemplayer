@@ -48,13 +48,14 @@ test("a song analysed before sections gets them, and they can be jumped and loop
   await expect(reading).toHaveText("Intro", { timeout: 15_000 });
   expect(upgraded).toBe(true);
 
-  await page.keyboard.press(";");
+  await page.keyboard.press("k");
   await expect(reading).toHaveText("Verse 1");
-  await page.keyboard.press("c");
+  await page.keyboard.press("k");
   await expect(reading).toHaveText("Chorus 1");
-  await page.keyboard.press("c");
-  await expect(reading).toHaveText("Chorus 2");
   await page.keyboard.press("j");
+  await expect(reading).toHaveText("Verse 1");
+  await page.keyboard.press("k");
+  await page.keyboard.press("k");
   await expect(reading).toHaveText("Verse 2");
 
   const loop = page.getByRole("button", { name: "Loop it" });

@@ -52,7 +52,13 @@ async function open(page: Page): Promise<void> {
   await stubFinishedJob(page.context());
   await page.goto(`/?t=${TASK_ID}`);
   await expect(page.getByText(/· 120 BPM/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Export" }).click();
+}
+
+/** The song's ⋯ menu's export item, the menu opened to show it. */
+async function exportItem(page: Page, kind: "Mix" | "Loop" | "Stems") {
+  const menu = page.getByRole("menu", { name: "Song options" });
+  if (!(await menu.isVisible())) await page.getByRole("button", { name: "Song options" }).click();
+  return menu.getByRole("menuitem", { name: `Export ${kind.toLowerCase()}` });
 }
 
 async function exportAs(
@@ -60,10 +66,7 @@ async function exportAs(
   kind: "Mix" | "Loop" | "Stems",
 ): Promise<{ name: string; bytes: Uint8Array }> {
   const download = page.waitForEvent("download", { timeout: 60_000 });
-  await page
-    .getByRole("group", { name: "Export" })
-    .getByRole("button", { name: kind, exact: true })
-    .click();
+  await (await exportItem(page, kind)).click();
   const file = await download;
   const path = await file.path();
   return { name: file.suggestedFilename(), bytes: new Uint8Array(readFileSync(path)) };
@@ -95,10 +98,11 @@ test("faster playback exports a shorter song, and a muted mix a silent one", asy
 
 test("a loop exports as one pass of it", async ({ page }) => {
   await open(page);
-  await expect(page.getByRole("button", { name: "Loop", exact: true })).toBeDisabled();
+  await expect(await exportItem(page, "Loop")).toBeDisabled();
+  await page.keyboard.press("Escape");
   // 4 beats at 120 BPM: 2 s.
   await page.keyboard.press("l");
-  await expect(page.getByRole("button", { name: "Loop", exact: true })).toBeEnabled();
+  await expect(await exportItem(page, "Loop")).toBeEnabled();
   const { name, bytes } = await exportAs(page, "Loop");
   expect(name).toBe("Smoke test - loop.wav");
   const wav = readWav(bytes);

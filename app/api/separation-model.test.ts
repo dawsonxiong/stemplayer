@@ -194,6 +194,7 @@ describe("/api/warm", () => {
   it("asks Modal to ready the cleaner mode", async () => {
     const res = await warm(post("/api/warm?model=subroformer", null));
     expect(res.status).toBe(204);
+    expect(res.headers.get("X-Warm-Requested")).toBe("1");
     expect(modalCalls().map((c) => c.url)).toEqual([
       `${env.MODAL_ENDPOINT}/warm?model=subroformer`,
     ]);
@@ -254,7 +255,10 @@ describe("upload safeguards", () => {
     await env.JOBS.put(`hash:htdemucs-mp3-192:${HASH}`, "cached");
     await env.JOBS.put("link:htdemucs-mp3-192:youtube:dQw4w9WgXcQ", "cached");
     await warm(post("/api/warm", { hash: HASH }));
-    await warm(post("/api/warm?youtube=1", { link: "https://youtu.be/dQw4w9WgXcQ" }));
+    const cached = await warm(
+      post("/api/warm?youtube=1", { link: "https://youtu.be/dQw4w9WgXcQ" }),
+    );
+    expect(cached.headers.has("X-Warm-Requested")).toBe(false);
     expect(calls).toHaveLength(0);
   });
   it("refuses new tickets at quota before signing or warming", async () => {

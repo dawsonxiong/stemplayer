@@ -52,15 +52,21 @@ test("a song that played live gets its analysis once its files arrive, without a
 }) => {
   let finished = false;
   const analyzeAsked: string[] = [];
-  await context.route(/\/api\/(wake|warm)/, (route) => route.fulfill({ status: 204 }));
-  await context.route("**/api/link", (route) =>
-    route.fulfill({ json: { taskId: TASK, title: "Live song" } }),
+  await context.route("**/api/wake", (route) => route.fulfill({ status: 204 }));
+  await context.route("**/api/warm**", (route) =>
+    route.fulfill({ status: 204, headers: { "X-Warm-Requested": "1" } }),
   );
+  let found!: () => void;
+  const lookup = new Promise<void>((resolve) => {
+    found = resolve;
+  });
+  await context.route("**/api/link", async (route) => {
+    await lookup;
+    return route.fulfill({ json: { taskId: TASK, title: "Live song" } });
+  });
   await context.route("**/api/separate", (route) =>
     route.fulfill({ json: { status: "processing", live: true } }),
   );
-  // The first status poll starts after the link lookup hold. Release the
-  // stream then, independent of browser and audio initialization speed.
   let release!: () => void;
   const separating = new Promise<void>((resolve) => {
     release = resolve;
@@ -75,7 +81,6 @@ test("a song that played live gets its analysis once its files arrive, without a
   // Separating until the test says it's finished, then ready with its files.
   await context.route(`**/api/status/${TASK}**`, async (route) => {
     if (!finished) {
-      release();
       await new Promise((r) => setTimeout(r, 300));
       return route.fulfill({ json: { status: "processing", progress: 50 } });
     }
@@ -116,6 +121,13 @@ test("a song that played live gets its analysis once its files arrive, without a
   await page.getByRole("textbox", { name: /Song link/ }).fill(LINK);
   await page.getByRole("button", { name: "Split" }).click();
 
+  const active = page.locator('ol[aria-label="Progress"] li[data-state="active"]');
+  await expect(active).toContainText(["Getting song", "Starting GPU"]);
+  found();
+  await expect(active).toContainText(["Separating stems", "Starting playback"]);
+  await expect(active.first()).toContainText("~5 s");
+  release();
+
   // Playing from the stream while the job is still separating.
   await expect
     .poll(() => page.evaluate(() => performance.getEntriesByType("mark").map((m) => m.name)), {
@@ -125,7 +137,10 @@ test("a song that played live gets its analysis once its files arrive, without a
   await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await expect(page.getByText(/120 BPM/)).toHaveCount(0);
 
+  const finishing = page.getByText("Finishing separation…");
+  await expect(finishing).toBeVisible();
   finished = true;
   await expect(page.getByText(/· 120 BPM · A major$/)).toBeVisible({ timeout: 15_000 });
+  await expect(finishing).toHaveCount(0);
   expect(analyzeAsked).toContain("finished");
 });

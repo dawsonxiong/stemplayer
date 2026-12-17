@@ -67,7 +67,7 @@ function goTo(audioEngine: AudioEngine, section: Section) {
   store.setCurrentTime(time);
 }
 
-/** J and ;, or the Section row's arrows: the section before (or the start
+/** J and K, or the Section row's arrows: the section before (or the start
  *  of this one, a couple of seconds in) or after. */
 export function jumpSection(audioEngine: AudioEngine | null, direction: -1 | 1) {
   if (!audioEngine) return;
@@ -80,16 +80,6 @@ export function jumpSection(audioEngine: AudioEngine | null, direction: -1 | 1) 
   else target = i >= 0 && at - sections[i]!.start > RESTART_GRACE ? i : i - 1;
   const section = sections[Math.max(0, Math.min(sections.length - 1, target))];
   if (section) goTo(audioEngine, section);
-}
-
-/** C: the next chorus, round to the first after the last. */
-export function jumpChorus(audioEngine: AudioEngine | null) {
-  if (!audioEngine) return;
-  const sections = playableSections(usePlayerStore.getState().analysis);
-  const choruses = sections.filter((s) => s.label === "chorus");
-  if (choruses.length === 0) return;
-  const at = audioEngine.heardTime;
-  goTo(audioEngine, choruses.find((s) => s.start > at + 0.5) ?? choruses[0]!);
 }
 
 /** Whether the loop there is is exactly `section`. */

@@ -1,4 +1,11 @@
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  Canvas,
+  events as pointerEvents,
+  useFrame,
+  useThree,
+  type RootState,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import { OrbitControls, ContactShadows, PerformanceMonitor, useGLTF } from "@react-three/drei";
 import { useReducedMotion } from "framer-motion";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -315,6 +322,11 @@ function zoneAt(p: THREE.Vector3): Zone | null {
 // covers the ground shadow and never the device itself. <ExtendedFrame> keeps
 // the camera framed on the original box, so the device doesn't move.
 const EXTEND = 0.35;
+// The canvas also runs this far past the box on each side, a fraction of the
+// box's width. Tilted and zoomed in, the ground shadow spreads wider than the
+// device, and a canvas as wide as the box cut it off in two straight lines.
+// The strips fade out, and take no pointer events: those go to the box.
+const SIDE = 0.12;
 
 /** Eased fade between two points of the canvas height, as mask stops. A
  *  linear ramp has an abrupt start and end, and the eye reads both as faint
@@ -334,6 +346,30 @@ const EDGE_FADE = `linear-gradient(to bottom, ${[
   ...easedFade(6, 0).reverse(),
   ...easedFade(BOTTOM_FROM, 100),
 ].join(", ")})`;
+// Sides: fade out across each strip, fully drawn from the box's edge inwards,
+// so the device (held short of that edge by <FitZoom>) is never faded.
+const SIDE_IN = (100 * SIDE) / (1 + 2 * SIDE);
+const SIDE_FADE = `linear-gradient(to right, ${[
+  ...easedFade(SIDE_IN, 0).reverse(),
+  ...easedFade(100 - SIDE_IN, 100),
+].join(", ")})`;
+const CANVAS_MASK = `${EDGE_FADE}, ${SIDE_FADE}`;
+
+/** R3F's pointer events, placed against the canvas rather than the element
+ *  that receives them: the canvas is wider than the box it listens on. */
+function canvasPointerEvents(store: Parameters<typeof pointerEvents>[0]) {
+  return {
+    ...pointerEvents(store),
+    compute(event: { clientX: number; clientY: number }, state: RootState) {
+      const r = state.gl.domElement.getBoundingClientRect();
+      state.pointer.set(
+        ((event.clientX - r.left) / r.width) * 2 - 1,
+        -((event.clientY - r.top) / r.height) * 2 + 1,
+      );
+      state.raycaster.setFromCamera(state.pointer, state.camera);
+    },
+  };
+}
 
 export default function DeviceCanvas({
   volumes,
@@ -386,8 +422,10 @@ export default function DeviceCanvas({
   return (
     // The ground shadow darkens the transparent canvas, so a hard canvas edge
     // shows as a seam against the page. The canvas overflows its box
-    // downwards and fades out in that overflow. It sits under the controls
-    // that follow it (they stack above), so the overflow never blocks them.
+    // downwards and to both sides, and fades out in that overflow. Below, it
+    // sits under the controls that follow it (they stack above); at the
+    // sides it takes no pointer events. Either way the overflow never
+    // blocks anything.
     <div
       ref={box}
       className="device-touch relative z-0 w-full"
@@ -395,103 +433,115 @@ export default function DeviceCanvas({
         // Starts above the scene's box, so the box begins at the ceiling.
         height: `calc(${SCENE_HEIGHT} * ${1 + EXTEND})`,
         marginTop: `calc(${SCENE_HEIGHT} * ${-SCENE_CEILING})`,
-        maskImage: EDGE_FADE,
-        WebkitMaskImage: EDGE_FADE,
       }}
     >
-      <Canvas
-        camera={{ position: CAMERA_START, fov: FOV }}
-        dpr={[1, maxDpr]}
-        frameloop={onScreen ? "always" : "never"}
-        // No shadow map: the ground shadow is <ContactShadows>, and self-
-        // shadowing only added acne lines along the groove lips (plus a 2048²
-        // depth texture, ~16 MB of GPU memory).
-        gl={{
-          antialias: true,
-          alpha: true,
-          powerPreference: "high-performance",
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.25,
-        }}
-        style={{ background: "transparent" }}
-        aria-label="3D Stem Player. Drag a groove to set a stem's level, tap the centre button to play or pause, hold it to turn the device off."
-        role="img"
-        onCreated={({ gl }) => {
-          // Only Clear uses transmission, and its frosting blurs what's behind
-          // it anyway, so half resolution looks the same at a quarter of the
-          // fill cost.
-          gl.transmissionResolutionScale = 0.5;
-          gl.domElement.addEventListener(
-            "webglcontextlost",
-            () => {
-              if (!unmounted.current) onContextLost?.();
-            },
-            { once: true },
-          );
+      <div
+        className="pointer-events-none absolute inset-y-0"
+        style={{
+          left: `${-100 * SIDE}%`,
+          right: `${-100 * SIDE}%`,
+          maskImage: CANVAS_MASK,
+          WebkitMaskImage: CANVAS_MASK,
+          maskComposite: "intersect",
+          WebkitMaskComposite: "source-in",
         }}
       >
-        {/* Hemisphere light stands in for the studio environment drei's
+        <Canvas
+          eventSource={box}
+          events={canvasPointerEvents}
+          camera={{ position: CAMERA_START, fov: FOV }}
+          dpr={[1, maxDpr]}
+          frameloop={onScreen ? "always" : "never"}
+          // No shadow map: the ground shadow is <ContactShadows>, and self-
+          // shadowing only added acne lines along the groove lips (plus a 2048²
+          // depth texture, ~16 MB of GPU memory).
+          gl={{
+            antialias: true,
+            alpha: true,
+            powerPreference: "high-performance",
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.25,
+          }}
+          style={{ background: "transparent" }}
+          aria-label="3D Stem Player. Drag a groove to set a stem's level, tap the centre button to play or pause, hold it to turn the device off."
+          role="img"
+          onCreated={({ gl }) => {
+            // Only Clear uses transmission, and its frosting blurs what's behind
+            // it anyway, so half resolution looks the same at a quarter of the
+            // fill cost.
+            gl.transmissionResolutionScale = 0.5;
+            gl.domElement.addEventListener(
+              "webglcontextlost",
+              () => {
+                if (!unmounted.current) onContextLost?.();
+              },
+              { once: true },
+            );
+          }}
+        >
+          {/* Hemisphere light stands in for the studio environment drei's
             <Environment> would have given us — soft sky-to-ground gradient,
             no PMREM pass, no GPU crash. */}
-        <hemisphereLight args={["#FFF7EE", "#C4B9A4", 1.3]} />
-        <directionalLight position={[1.5, 4, 2.5]} intensity={1.0} color="#FFFAF3" />
-        <directionalLight position={[-3.5, 1.5, 1]} intensity={0.35} color="#EFE6DA" />
-        <directionalLight position={[0, 1.2, -4]} intensity={0.7} color="#FFF3E4" />
-        {/* Soft bounce so the moulded underside text stays readable when the
+          <hemisphereLight args={["#FFF7EE", "#C4B9A4", 1.3]} />
+          <directionalLight position={[1.5, 4, 2.5]} intensity={1.0} color="#FFFAF3" />
+          <directionalLight position={[-3.5, 1.5, 1]} intensity={0.35} color="#EFE6DA" />
+          <directionalLight position={[0, 1.2, -4]} intensity={0.7} color="#FFF3E4" />
+          {/* Soft bounce so the moulded underside text stays readable when the
             camera orbits below. */}
-        <directionalLight position={[0, -4, 1.5]} intensity={0.45} color="#F3E7D8" />
+          <directionalLight position={[0, -4, 1.5]} intensity={0.45} color="#F3E7D8" />
 
-        <Device
-          volumes={volumes}
-          amplitudes={amplitudes}
-          onStemVolume={onStemVolume}
-          onTogglePlay={onTogglePlay}
-          onVolumeStep={onVolumeStep}
-          onTogglePower={onTogglePower}
-          onHoldStem={onHoldStem}
-        />
+          <Device
+            volumes={volumes}
+            amplitudes={amplitudes}
+            onStemVolume={onStemVolume}
+            onTogglePlay={onTogglePlay}
+            onVolumeStep={onVolumeStep}
+            onTogglePower={onTogglePower}
+            onHoldStem={onHoldStem}
+          />
 
-        <PerformanceMonitor
-          onDecline={() => setMaxDpr((d) => Math.max(1, d - 0.5))}
-          onIncline={() => setMaxDpr((d) => Math.min(2, d + 0.5))}
-          flipflops={3}
-          onFallback={() => setMaxDpr(1)}
-        />
-        <GroundShadow />
-        <ReadySignal onReady={onReady} />
-        <ExtendedFrame />
-        <FitZoom />
+          <PerformanceMonitor
+            onDecline={() => setMaxDpr((d) => Math.max(1, d - 0.5))}
+            onIncline={() => setMaxDpr((d) => Math.min(2, d + 0.5))}
+            flipflops={3}
+            onFallback={() => setMaxDpr(1)}
+          />
+          <GroundShadow />
+          <ReadySignal onReady={onReady} />
+          <ExtendedFrame />
+          <FitZoom />
 
-        <OrbitControls
-          makeDefault
-          enablePan={false}
-          // Zoom limits are set by <FitZoom>, which sizes them to the frame.
-          enableZoom
-          minPolarAngle={0.1}
-          maxPolarAngle={Math.PI - 0.1}
-          autoRotate={!reduceMotion && !userOrbiting}
-          autoRotateSpeed={0.3}
-          // Close to the pointer, with a short glide after release. Lower
-          // damping made the model trail the finger and coast for ~1 s.
-          dampingFactor={0.15}
-          rotateSpeed={0.85}
-          onStart={() => {
-            if (resumeTimer.current) clearTimeout(resumeTimer.current);
-            setUserOrbiting(true);
-          }}
-          // Auto-rotate waits a moment before taking back over, so it doesn't
-          // tug the view away the instant you let go.
-          onEnd={() => {
-            resumeTimer.current = window.setTimeout(() => setUserOrbiting(false), 3000);
-          }}
-        />
-      </Canvas>
+          <OrbitControls
+            makeDefault
+            enablePan={false}
+            // Zoom limits are set by <FitZoom>, which sizes them to the frame.
+            enableZoom
+            minPolarAngle={0.1}
+            maxPolarAngle={Math.PI - 0.1}
+            autoRotate={!reduceMotion && !userOrbiting}
+            autoRotateSpeed={0.3}
+            // Close to the pointer, with a short glide after release. Lower
+            // damping made the model trail the finger and coast for ~1 s.
+            dampingFactor={0.15}
+            rotateSpeed={0.85}
+            onStart={() => {
+              if (resumeTimer.current) clearTimeout(resumeTimer.current);
+              setUserOrbiting(true);
+            }}
+            // Auto-rotate waits a moment before taking back over, so it doesn't
+            // tug the view away the instant you let go.
+            onEnd={() => {
+              resumeTimer.current = window.setTimeout(() => setUserOrbiting(false), 3000);
+            }}
+          />
+        </Canvas>
+      </div>
     </div>
   );
 }
 
-/** Frames the camera on the scene's layout box and lets the extra strip below
- *  continue the same projection, so the canvas can grow without the device
+/** Frames the camera on the scene's layout box and lets the extra strips below
+ *  and at the sides continue the same projection, so the canvas can grow without the device
  *  moving or shrinking. R3F would reset the aspect on resize, hence manual. */
 function ExtendedFrame() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera & { manual?: boolean };
@@ -499,9 +549,10 @@ function ExtendedFrame() {
 
   useLayoutEffect(() => {
     const frameHeight = size.height / (1 + EXTEND);
+    const frameWidth = size.width / (1 + 2 * SIDE);
     camera.manual = true;
-    camera.aspect = size.width / frameHeight;
-    camera.setViewOffset(size.width, frameHeight, 0, 0, size.width, size.height);
+    camera.aspect = frameWidth / frameHeight;
+    camera.setViewOffset(frameWidth, frameHeight, -SIDE * frameWidth, 0, size.width, size.height);
     camera.updateProjectionMatrix();
   }, [camera, size]);
 
@@ -528,8 +579,9 @@ const RIM = PROFILE.flatMap(([y, r]) =>
   ),
 );
 // How far into the canvas the rim may reach, in clip space: the sides short
-// of the edge, top and bottom at the scene's ceiling and floor.
-const FIT_X = 0.94;
+// of the box's edge, top and bottom at the scene's ceiling and floor. Clip
+// space spans the whole canvas, side strips included.
+const FIT_X = 0.94 / (1 + 2 * SIDE);
 const FIT_TOP = 1 - (2 * SCENE_CEILING) / (1 + EXTEND);
 const FIT_BOTTOM = 1 - (2 * SCENE_FLOOR) / (1 + EXTEND);
 
