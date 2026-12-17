@@ -9,7 +9,8 @@ import type { BeatLoop } from "./beats";
 /** Where a song is in the pipeline. Kept after a failure to show which broke.
  *  An upload goes upload → start → separate → load. A link is looked up
  *  instead of uploaded, and the GPU job fetches it once it's running:
- *  lookup → start → fetch → separate → load. */
+ *  lookup → start → fetch → separate → load. A song split before skips the
+ *  GPU: upload or lookup → load. */
 export type Stage = "upload" | "lookup" | "start" | "fetch" | "separate" | "load";
 
 /** Where the song came from: a file, or a link to one of these sites. */
@@ -25,6 +26,11 @@ export interface PlayerState {
   processingProgress: number;
   stage: Stage | null;
   source: Source | null;
+  cleanerSplit: boolean;
+  /** The song was split before, so its stems are reused, not made again. */
+  reused: boolean;
+  warming: boolean;
+  startingLive: boolean;
   /** For a Spotify or Apple Music song, the YouTube video it was found as. */
   matchedVideo: { id: string; title: string } | null;
   errorMessage: string | null;
@@ -101,7 +107,6 @@ export interface PlayerState {
   setTrackDate: (date: number | null) => void;
   setProcessingProgress: (progress: number) => void;
   setStage: (stage: Stage | null) => void;
-  setSource: (source: Source | null) => void;
   setMatchedVideo: (video: PlayerState["matchedVideo"]) => void;
   setErrorMessage: (message: string | null) => void;
   setCanRetry: (canRetry: boolean) => void;
@@ -127,6 +132,10 @@ const initialState = {
   processingProgress: 0,
   stage: null,
   source: null as Source | null,
+  cleanerSplit: false,
+  reused: false,
+  warming: false,
+  startingLive: false,
   matchedVideo: null as PlayerState["matchedVideo"],
   errorMessage: null,
   canRetry: false,
@@ -174,7 +183,6 @@ export const usePlayerStore = create<PlayerState>((set) => ({
   setTrackDate: (trackDate) => set({ trackDate }),
   setProcessingProgress: (processingProgress) => set({ processingProgress }),
   setStage: (stage) => set({ stage }),
-  setSource: (source) => set({ source }),
   setMatchedVideo: (matchedVideo) => set({ matchedVideo }),
   setErrorMessage: (errorMessage) => set({ errorMessage }),
   setCanRetry: (canRetry) => set({ canRetry }),

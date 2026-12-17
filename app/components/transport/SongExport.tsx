@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { MixRecorder } from "~/lib/audio/recorder";
 import type { StemName } from "~/lib/constants";
@@ -7,33 +7,27 @@ import { encodeWav } from "~/lib/export/wav";
 import { zipParts } from "~/lib/export/zip";
 import { usePlayerStore } from "~/lib/store";
 
-type Kind = "mix" | "loop" | "stems";
+export type ExportKind = "mix" | "loop" | "stems";
 
-const LABELS: Record<Kind, string> = { mix: "Mix", loop: "Loop", stems: "Stems" };
-const TITLES: Record<Kind, string> = {
-  mix: "The whole song as you hear it, as a WAV file",
-  loop: "One pass of the loop, ready to repeat, as a WAV file",
-  stems: "Each stem with its effects, key and speed, as four WAV files in a ZIP",
-};
+const LABELS: Record<ExportKind, string> = { mix: "mix", loop: "loop", stems: "stems" };
 /** Past this, a phone may run out of memory rendering the song. */
 const LONG_SECONDS = 6 * 60;
 
+export type SongExport = ReturnType<typeof useSongExport>;
+
 /** Saves the song as it's set to play, rendered faster than real time:
- *  the mix, the loop, or the four stems. */
-export function ExportMenu({ audioEngine }: { audioEngine: AudioEngine | null }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState<{ kind: Kind; progress: number } | null>(null);
+ *  the mix, the loop, or the four stems. The song's menu starts one;
+ *  <ExportStatus> shows how it's going. */
+export function useSongExport(audioEngine: AudioEngine | null) {
+  const [busy, setBusy] = useState<{ kind: ExportKind; progress: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const panelId = useId();
   const loop = usePlayerStore((s) => s.loop);
-  const duration = usePlayerStore((s) => s.duration);
   const hasLoop = loop.start !== null && loop.end !== null && loop.end > loop.start;
-  const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  async function run(kind: Kind) {
+  async function run(kind: ExportKind) {
     const files = audioEngine?.files;
     if (!audioEngine || !files) {
       setError("The song's files aren't ready yet.");
@@ -68,7 +62,11 @@ export function ExportMenu({ audioEngine }: { audioEngine: AudioEngine | null })
         );
         save(new Blob(zipParts(entries), { type: "application/zip" }), `${name} - stems.zip`);
       } else {
-        const region = kind === "loop" && hasLoop ? { start: loop.start!, end: loop.end! } : null;
+        const set = usePlayerStore.getState().loop;
+        const region =
+          kind === "loop" && set.start !== null && set.end !== null
+            ? { start: set.start, end: set.end }
+            : null;
         const mix = await renderMix(settings, region, { signal: controller.signal, onProgress });
         const wav = encodeWav(mix, EXPORT_RATE);
         save(new Blob([wav], { type: "audio/wav" }), `${name} - ${kind}.wav`);
@@ -84,61 +82,57 @@ export function ExportMenu({ audioEngine }: { audioEngine: AudioEngine | null })
     }
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="btn-secondary aria-expanded:bg-raised"
-        title="Save the song as WAV files"
-      >
-        Export
-      </button>
+  return {
+    run: (kind: ExportKind) => void run(kind),
+    cancel: () => abort.current?.abort(),
+    dismiss: () => setError(null),
+    busy,
+    error,
+    hasLoop,
+  };
+}
 
-      {open && (
-        <div id={panelId} className="panel-in order-last flex w-full basis-full flex-col gap-2">
-          <div role="group" aria-label="Export" className="flex flex-wrap items-center gap-2">
-            {(["mix", "loop", "stems"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                className="btn-secondary"
-                onClick={() => void run(kind)}
-                disabled={busy !== null || (kind === "loop" && !hasLoop)}
-                title={kind === "loop" && !hasLoop ? "Set a loop first" : TITLES[kind]}
-              >
-                {busy?.kind === kind
-                  ? `${LABELS[kind]} ${Math.round(busy.progress * 100)}%`
-                  : LABELS[kind]}
-              </button>
-            ))}
-            {busy && (
-              <button
-                type="button"
-                className="text-caption text-ink-muted underline"
-                onClick={() => abort.current?.abort()}
-              >
-                Cancel
-              </button>
-            )}
-          </div>
-          <p className="text-caption text-ink-muted" aria-live="polite">
-            {busy
-              ? `Rendering the ${busy.kind}…`
-              : touch && duration > LONG_SECONDS
-                ? "A song this long may be too big for a phone to export."
-                : "WAV files with your effects, key, speed and mix."}
-          </p>
-          {error && (
-            <p role="alert" className="text-caption text-magenta-ink">
-              {error}
-            </p>
+/** One line under the song's details while it renders, or if it failed. */
+export function ExportStatus({ exporter }: { exporter: SongExport }) {
+  const duration = usePlayerStore((s) => s.duration);
+  const touch = typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
+  const { busy, error } = exporter;
+  if (!busy && !error) return null;
+
+  return (
+    <p
+      aria-live="polite"
+      className={`panel-in flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-caption lg:justify-start ${error ? "text-magenta-ink" : "text-ink-muted"}`}
+    >
+      {busy ? (
+        <>
+          <span className="tabular-nums">
+            Exporting the {LABELS[busy.kind]} · {Math.round(busy.progress * 100)}%
+          </span>
+          {touch && duration > LONG_SECONDS && (
+            <span>A song this long may be too big for a phone.</span>
           )}
-        </div>
+          <button
+            type="button"
+            onClick={exporter.cancel}
+            className="touch-target text-ink underline underline-offset-4 hover:text-ink-muted"
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <>
+          <span role="alert">{error}</span>
+          <button
+            type="button"
+            onClick={exporter.dismiss}
+            className="touch-target text-ink underline underline-offset-4 hover:text-ink-muted"
+          >
+            Dismiss
+          </button>
+        </>
       )}
-    </>
+    </p>
   );
 }
 

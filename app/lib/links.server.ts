@@ -8,7 +8,13 @@ import {
   type ParsedLink,
   type Provider,
 } from "./links";
-import { soundCloudTitle, youTubeTitle } from "./utils/title";
+import {
+  artistSecond,
+  channelSays,
+  soundCloudTitle,
+  titleSides,
+  youTubeTitle,
+} from "./utils/title";
 
 /** What the separation job fetches. Only IDs and search terms go to Modal,
  *  never a URL, so it can't be pointed at an arbitrary page. */
@@ -72,10 +78,11 @@ async function resolveYouTube(id: string): Promise<ResolvedLink> {
   if (res?.status === 400 || res?.status === 404) throw new LinkError(NOT_FOUND);
   const data = res?.ok ? await json<{ title?: unknown; author_name?: unknown }>(res) : {};
   const title = text(data.title);
+  const channel = text(data.author_name);
   return {
     provider: "youtube",
     cacheId: id,
-    title: title && youTubeTitle(title, text(data.author_name)),
+    title: title && youTubeTitle(title, channel, await artistIsSecond(title, channel)),
     fetch: { youtube_id: id },
   };
 }
@@ -177,6 +184,27 @@ function matched(
 }
 
 const watchUrl = (id: string) => encodeURIComponent(`https://www.youtube.com/watch?v=${id}`);
+/** Whether a YouTube title is "Song - Artist" rather than "Artist - Song".
+ *  The channel usually says; when it doesn't (a fan's upload), Deezer's
+ *  search for both sides finds the artist among its top results. Its API is
+ *  free and needs no key. Slow or down, the title keeps its order. */
+async function artistIsSecond(title: string, channel: string | null): Promise<boolean> {
+  const sides = titleSides(title);
+  if (!sides) return false;
+  const said = channelSays(sides, channel);
+  if (said !== null) return said;
+  const query = encodeURIComponent(`${sides.left} ${sides.right}`);
+  const res = await fetch(`https://api.deezer.com/search?limit=5&q=${query}`, {
+    signal: AbortSignal.timeout(1500),
+  }).catch(() => null);
+  if (!res?.ok) return false;
+  const data = await json<{ data?: { artist?: { name?: unknown } }[] }>(res);
+  const artists = (Array.isArray(data.data) ? data.data : [])
+    .map((track) => track?.artist?.name)
+    .filter((name): name is string => typeof name === "string");
+  return artistSecond(sides, channel, artists);
+}
+
 const oembed = (url: string) => fetch(url).catch(() => null);
 const json = <T>(res: Response) => res.json().catch(() => ({})) as Promise<T>;
 const text = (value: unknown) =>

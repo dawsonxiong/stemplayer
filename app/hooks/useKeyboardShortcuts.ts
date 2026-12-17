@@ -2,12 +2,12 @@ import { useEffect } from "react";
 import type { AudioEngine } from "~/lib/audio/engine";
 import { cycleLoop, resizeLoop, toggleLoop } from "~/lib/loop";
 import { jumpBar } from "~/lib/seek";
-import { jumpChorus, jumpSection } from "~/lib/sections";
-import { stepTranspose, toggleKeepPitch } from "~/lib/pitch";
+import { jumpSection } from "~/lib/sections";
+import { stepTranspose } from "~/lib/pitch";
 import { selectFx, toggleEffects } from "~/lib/effects";
 import { FX_NAMES } from "~/lib/audio/dsp/steps";
 import { FX_KEYS } from "~/components/effects/EffectsPanel";
-import { MIX_PRESET_NAMES, applyMixPreset, setPower, stepSpeed, toggleIsolated } from "~/lib/mix";
+import { MIX_PRESET_NAMES, applyMixPreset, stepSpeed, toggleIsolated } from "~/lib/mix";
 import { usePlayerStore } from "~/lib/store";
 import type { StemName } from "~/lib/constants";
 
@@ -57,13 +57,6 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
       // shortcut is a toggle that would flip back and forth.
       const seeking = e.key === "ArrowLeft" || e.key === "ArrowRight";
       if (e.repeat && !seeking) return;
-
-      // P — power. Works while off, so it can switch back on.
-      if (e.key === "p" || e.key === "P") {
-        e.preventDefault();
-        setPower(audioEngine, !store.isOn);
-        return;
-      }
 
       // Off means inert, like the hardware: no playback, mixing or seeking.
       if (!store.isOn) return;
@@ -122,13 +115,6 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
         return;
       }
 
-      // K — speed changes keep the pitch, or not
-      if (e.key === "k" || e.key === "K") {
-        e.preventDefault();
-        toggleKeepPitch();
-        return;
-      }
-
       // , and . — the beat loop half or twice as long
       if (e.key === "," || e.key === ".") {
         e.preventDefault();
@@ -159,15 +145,10 @@ export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
         return;
       }
 
-      // J and ; — the section before or after; C — the next chorus
-      if (e.key === "j" || e.key === "J" || e.key === ";") {
+      // J and K — the section before or after
+      if (e.code === "KeyJ" || e.code === "KeyK") {
         e.preventDefault();
-        jumpSection(audioEngine, e.key === ";" ? 1 : -1);
-        return;
-      }
-      if (e.key === "c" || e.key === "C") {
-        e.preventDefault();
-        jumpChorus(audioEngine);
+        jumpSection(audioEngine, e.code === "KeyK" ? 1 : -1);
         return;
       }
 

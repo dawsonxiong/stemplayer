@@ -25,5 +25,5 @@ export async function POST(request: Request) {
       : null;
   if (key && (await env.JOBS.get(key))) return new Response(null, { status: 204 });
   warmGpu({ youtube: params.get("youtube") === "1", model });
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 204, headers: { "X-Warm-Requested": "1" } });
 }

@@ -202,14 +202,17 @@ export async function uploadSong(
   file: File,
   model: SeparationModel,
   onProgress: (percent: number) => void,
+  onUploading: () => void,
 ) {
   const { ticket: pending, transfer: pick } = prepareUpload(file, model);
   picks.delete(file);
   pick.onProgress = onProgress;
   onProgress(pick.progress);
   const ticket = await pending;
-  if (!ticket.cached) await pick.put;
-  else pick.controller.abort();
+  if (!ticket.cached) {
+    if (pick.put) onUploading();
+    await pick.put;
+  } else pick.controller.abort();
   return ticket;
 }
 
@@ -317,6 +320,19 @@ const WARM_EVERY_MS = 45_000;
 // default warm-up.
 const lastWarm = new Map<SeparationModel, number>();
 let lastYouTubeWarm = 0;
+// Only show speculative startup for the same pick, while its request is recent.
+let linkWarm:
+  | { link: string; model: SeparationModel; at: number; requested: Promise<boolean> }
+  | undefined;
+
+export function linkWarmup(link: string, model: SeparationModel) {
+  if (
+    linkWarm?.link === link &&
+    linkWarm.model === model &&
+    Date.now() - linkWarm.at < WARM_EVERY_MS
+  )
+    return linkWarm.requested;
+}
 
 /** Starts a GPU for a song that's been picked but not yet split, so it's up
  *  sooner. Every 45 s at most, as the Modal API does: a link field calls this
@@ -340,9 +356,13 @@ export function warmGpu({
   if (standIns) params.set("youtube", "1");
   if (model !== DEFAULT_MODEL) params.set("model", model);
   const query = params.toString() ? `?${params}` : "";
-  void fetch(`/api/warm${query}`, {
+  const requested = fetch(`/api/warm${query}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ hash, link }),
-  }).catch(() => {});
+  }).then(
+    (res) => res.headers.get("X-Warm-Requested") === "1",
+    () => false,
+  );
+  if (link) linkWarm = { link, model, at: now, requested };
 }

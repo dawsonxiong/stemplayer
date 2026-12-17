@@ -142,7 +142,7 @@ export function KeyControl() {
           type="button"
           onClick={toggleKeepPitch}
           aria-pressed={keepPitch}
-          title="Speed changes keep the pitch (K)"
+          title="Speed changes keep the pitch"
           className={`touch-target shrink-0 rounded-full border border-line px-2.5 py-1 text-caption transition-colors ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
         >
           Keep pitch

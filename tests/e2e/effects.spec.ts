@@ -78,18 +78,24 @@ test("effect steps are kept for the next visit", async ({ page }) => {
 });
 
 test("Reset everything puts the mix, effects, speed, key and loop back", async ({ page }) => {
-  const reset = page.getByRole("button", { name: "Reset everything" });
+  const menuButton = page.getByRole("button", { name: "Song options" });
+  const reset = page.getByRole("menuitem", { name: "Reset everything" });
+  await menuButton.click();
   await expect(reset).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("group", { name: "Speed" }).getByRole("button", { name: "1.25×" }).click();
   await page.getByRole("button", { name: "Up a semitone" }).click();
   await page.keyboard.press("q");
   const drums = page.getByRole("slider", { name: "Drums filter" });
   await drums.focus();
   await page.keyboard.press("ArrowDown");
+  await menuButton.click();
   await expect(reset).toBeEnabled();
 
   await reset.click();
+  await menuButton.click();
   await expect(reset).toBeDisabled();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("switch", { name: "Effects" })).toHaveAttribute(
     "aria-checked",
     "false",

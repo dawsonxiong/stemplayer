@@ -46,6 +46,13 @@ export function rememberTrack(entry: HistoryEntry) {
   write([entry, ...rest].slice(0, MAX_ENTRIES));
 }
 
+/** Gives a song a new name, where it is in the list. */
+export function renameTrack(taskId: string, title: string) {
+  const entries = load();
+  if (!entries.some((e) => e.taskId === taskId)) return;
+  write(entries.map((e) => (e.taskId === taskId ? { ...e, title } : e)));
+}
+
 export function forgetTrack(taskId: string) {
   write(load().filter((e) => e.taskId !== taskId));
 }
