@@ -37,7 +37,7 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
   return (
     // A plain section under a hairline rather than a box of its own: the
     // transport bar is the column's one panel.
-    <div className="panel-in flex w-full flex-col border-t border-line pt-3">
+    <div className="animate-enter flex w-full flex-col border-t border-line pt-3">
       <button
         type="button"
         onClick={() => toggleEffects(audioEngine)}

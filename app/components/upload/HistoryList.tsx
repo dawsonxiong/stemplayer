@@ -17,7 +17,7 @@ export function HistoryList({ onOpen }: HistoryListProps) {
   };
 
   return (
-    <section aria-labelledby="history-heading" className="panel-in mt-4 flex w-full flex-col gap-1">
+    <section aria-labelledby="history-heading" className="mt-4 flex w-full flex-col gap-1">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="history-heading" className="text-caption text-ink-muted">
           Recent songs

@@ -111,7 +111,7 @@ export function ProcessingSteps() {
   const current = steps.findIndex((s) => s.id === stage);
 
   return (
-    <div className="panel-in w-full">
+    <div className="animate-enter w-full">
       <p aria-live="polite" className="sr-only">
         {failed
           ? `${steps[current]?.label} failed`
@@ -157,17 +157,17 @@ export function ProcessingSteps() {
                 >
                   {/* Fills top to bottom once this stage is done. */}
                   <span
-                    className="absolute inset-0 origin-top bg-ink transition-transform duration-500 ease-out motion-reduce:transition-none"
+                    className="absolute inset-0 origin-top bg-ink transition-transform duration-300 ease-out motion-reduce:transition-none"
                     style={{ transform: `scaleY(${i < current ? 1 : 0})` }}
                   />
                 </span>
               )}
               <span
                 aria-hidden="true"
-                className={`relative h-[9px] w-[9px] shrink-0 rounded-full transition-colors duration-500 ease-out motion-reduce:transition-none ${LED_CLASS[state]} ${state === "active" ? "step-pulse" : ""}`}
+                className={`relative h-[9px] w-[9px] shrink-0 rounded-full transition-colors duration-300 ease-out motion-reduce:transition-none ${LED_CLASS[state]} ${state === "active" ? "animate-pulse" : ""}`}
               />
               <span
-                className={`text-body transition-[color,opacity] duration-500 ease-out motion-reduce:transition-none ${LABEL_CLASS[state]}`}
+                className={`text-body transition-[color,opacity] duration-300 ease-out motion-reduce:transition-none ${LABEL_CLASS[state]}`}
               >
                 {state === "done" ? step.done : step.label}
                 {state === "pending" && <span className="sr-only">, waiting</span>}
