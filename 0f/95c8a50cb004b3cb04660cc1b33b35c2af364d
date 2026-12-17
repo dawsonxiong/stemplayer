@@ -1,0 +1,69 @@
+app/components/Home.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 573,618,626
+app/app.css
+  s_c67ee5e53d919e::t_ba6f3a4291cca1 85-115
+app/components/device/DeviceScene.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 99
+app/components/transport/SongExport.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 105
+app/components/transport/TransportBar.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 19
+app/components/ui/LedDots.tsx
+  s_c67ee5e53d919e::t_7fa1c1b958af6d 3-5,7-9,16-20
+app/components/transport/SongMenu.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 155
+app/hooks/useAudioEngine.ts
+  s_c2d00b7a224959::t_81fad3a6e7adda 1,5-18,23
+app/components/effects/EffectsPanel.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 40
+app/components/upload/HistoryList.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 20
+app/components/upload/ProcessingSteps.tsx
+  s_c67ee5e53d919e::t_82253351cd7b36 114,160,167,170
+CLAUDE.md
+  s_7cfe91c75e2bc3::t_552cc787ca18aa 1
+.claude/settings.json
+  s_7cfe91c75e2bc3::t_73eeab2d1fc4a6 3
+docs/research/other-platforms.md
+  s_4e774987a25281::t_d16fb185073b34 1-132
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0f95c8a50cb004b3cb04660cc1b33b35c2af364d",
+  "prompts": {},
+  "sessions": {
+    "s_4e774987a25281": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b19c1b56-3abc-4a4f-b75e-47410c80f55a",
+        "model": "unknown"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_7cfe91c75e2bc3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26c9c-83c0-73e3-9279-7758202e5b6d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_c2d00b7a224959": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "82908a98-29d0-481d-a7b4-6bb1f2f313d9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_c67ee5e53d919e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7a8c2824-c252-4f70-a6c8-53e68a5424a8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
