@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Loop listening test · Stem Player</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/listen.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/icon.svg" alt="" width="38" height="38" />
+        <div class="wordmark">stem<br />player</div>
+        <div class="title">Loop listening test</div>
+        <span id="position"></span>
+      </header>
+      <progress aria-label="Pairs completed" max="1" value="0"></progress>
+      <p id="error" role="alert" hidden></p>
+      <section id="trial" hidden>
+        <h1>Which loop sounds smoother?</h1>
+        <p>Listen for the beat slipping, a clipped vocal or a sudden change in sound.</p>
+        <div class="deck">
+          <div class="strip">
+            <strong id="playing" role="status">Loading audio…</strong>
+            <div class="switch" role="group" aria-label="Playback start">
+              <button id="join" aria-pressed="true">Near join</button>
+              <button id="full" aria-pressed="false">From start</button>
+            </div>
+          </div>
+          <canvas height="122" aria-label="Audio waveform centered on the loop join"></canvas>
+          <div class="keys">
+            <button id="A" disabled>Play A</button>
+            <button id="B" disabled>Play B</button>
+          </div>
+          <div class="strip controls">
+            <button id="repeat" disabled>↻ &nbsp;Replay join</button>
+            <label>Volume <input type="range" min="0" max="100" value="65" id="volume" /></label>
+          </div>
+        </div>
+        <p id="hint" role="status">Hear both loops cross the center line to vote.</p>
+        <fieldset id="votes" disabled>
+          <legend>Your choice</legend>
+          <button data-vote="A">Prefer A</button>
+          <button data-vote="B">Prefer B</button>
+          <button data-vote="equal">Both good</button>
+          <button data-vote="neither">Neither</button>
+        </fieldset>
+        <div class="row">
+          <label for="reason">What stood out?</label>
+          <select id="reason">
+            <option value="">Optional</option>
+            <option>Rhythm</option>
+            <option>Vocals</option>
+            <option>Harmony</option>
+            <option>Length</option>
+            <option>Click</option>
+          </select>
+          <button class="link" id="skip">Skip pair →</button>
+        </div>
+      </section>
+      <section id="finish" hidden>
+        <h1>All pairs reviewed</h1>
+        <p id="summary"></p>
+        <button class="primary" id="reveal">Reveal results</button>
+        <div id="report" hidden>
+          <dl></dl>
+          <button class="primary" id="download">Download results</button>
+          <table>
+            <caption>
+              Listening history
+            </caption>
+            <thead>
+              <tr>
+                <th>Song</th>
+                <th>Your vote</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+      <footer>
+        <button id="undo" class="link" disabled>← Undo last</button>
+        <span id="save">Saved on this Mac</span>
+        <span class="shortcuts"
+          ><kbd>A</kbd> <kbd>B</kbd> switch &nbsp; <kbd>Space</kbd> play / stop</span
+        >
+      </footer>
+    </main>
+  </body>
+</html>

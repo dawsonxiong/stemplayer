@@ -1,0 +1,378 @@
+/* Isolated research page. Same palette as the player, no remote fonts. */
+:root {
+  --page: #e8e3d4;
+  --raised: #ddd8c8;
+  --ink: #24211e;
+  --muted: #5f5951;
+  --cyan: #4cc2db;
+  --magenta: #da66d6;
+  --line: rgb(36 33 30 / 18%);
+  --well: rgb(255 255 255 / 9%);
+  --panel: 12px;
+  --row: 8px;
+  font:
+    15px/1.5 Geist,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+p,
+fieldset {
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+main {
+  width: min(100% - 40px, 680px);
+  margin: clamp(20px, 5vh, 64px) auto 32px;
+}
+header,
+footer,
+.strip,
+.row,
+.switch,
+.controls label {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 10px;
+}
+.wordmark {
+  font-weight: 650;
+  font-size: 18px;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.title {
+  border-left: 1px solid var(--line);
+  margin-left: 10px;
+  padding-left: 18px;
+  font-weight: 540;
+}
+#position {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+progress {
+  width: 100%;
+  height: 4px;
+  display: block;
+  appearance: none;
+  border: 0;
+  background: var(--line);
+  margin: 20px 0 32px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress::-webkit-progress-value {
+  background: var(--ink);
+}
+progress::-moz-progress-bar {
+  background: var(--ink);
+}
+h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  font-weight: 620;
+  margin-bottom: 8px;
+  text-wrap: balance;
+}
+p,
+footer,
+.row {
+  color: var(--muted);
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button,
+select {
+  border-radius: var(--row);
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-weight: 560;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 3px solid #9a2c96;
+  outline-offset: 3px;
+}
+.deck :focus-visible {
+  outline-color: var(--magenta);
+}
+.deck {
+  background: var(--ink);
+  color: var(--page);
+  padding: 16px 20px 6px;
+  border-radius: var(--panel);
+  margin-top: 22px;
+}
+.strip {
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+#playing {
+  font-weight: 520;
+}
+.switch {
+  background: var(--well);
+  border-radius: 40px;
+  padding: 3px;
+}
+.switch button {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 12px;
+  border-radius: 40px;
+}
+.switch [aria-pressed="true"] {
+  background: var(--page);
+  color: var(--ink);
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: clamp(100px, 17vh, 144px);
+  margin: 10px 0 14px;
+}
+.keys,
+fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.keys button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--well);
+  font-size: 20px;
+  letter-spacing: -0.025em;
+  min-height: 58px;
+}
+.keys button::before {
+  content: "";
+  border-left: 12px solid currentColor;
+  border-block: 8px solid transparent;
+}
+.keys button.active {
+  background: var(--cyan);
+  color: var(--ink);
+}
+.keys button.active::before {
+  border: 0;
+  background: currentColor;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+}
+.keys button.heard:not(.active)::after {
+  content: "✓";
+  color: var(--cyan);
+  font-size: 14px;
+}
+.controls {
+  margin-top: 4px;
+}
+.controls label {
+  gap: 10px;
+}
+.controls button {
+  padding-left: 0;
+}
+input {
+  width: 92px;
+  accent-color: var(--cyan);
+  margin: 0;
+  min-height: 40px;
+}
+#hint {
+  margin: 14px 0;
+  font-size: 14px;
+  min-height: 22px;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  grid-template-columns: repeat(4, 1fr);
+  min-width: 0;
+}
+legend {
+  position: absolute;
+  clip-path: inset(100%);
+}
+fieldset button,
+select {
+  border: 1px solid var(--line);
+}
+fieldset button {
+  background: var(--raised);
+  min-height: 50px;
+}
+fieldset button:enabled:is(:hover, :focus-visible),
+.primary {
+  background: var(--ink);
+  color: var(--page);
+}
+.row {
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.row select {
+  font-weight: 450;
+  min-height: 38px;
+  padding-block: 5px;
+  color: var(--ink);
+}
+.link {
+  color: var(--ink);
+  padding-inline: 0;
+}
+.link:enabled:hover,
+.controls button:enabled:hover {
+  text-decoration: underline;
+}
+#skip,
+.shortcuts {
+  margin-left: auto;
+}
+footer {
+  border-top: 1px solid var(--line);
+  gap: 18px;
+  font-size: 12px;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+kbd {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+.primary {
+  margin: 20px 0;
+  padding: 11px 20px;
+  border-radius: 40px;
+}
+#error {
+  color: #9a2c96;
+  margin-bottom: 16px;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+dd {
+  font-weight: 600;
+}
+table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+caption {
+  text-align: left;
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+th,
+td {
+  border-top: 1px solid var(--line);
+  padding: 10px 6px;
+}
+@media (max-width: 575px) {
+  :root {
+    font-size: 14px;
+  }
+  main {
+    width: calc(100% - 28px);
+    margin-top: 16px;
+  }
+  progress {
+    margin: 16px 0 22px;
+  }
+  .deck {
+    padding: 12px 12px 4px;
+    margin-top: 16px;
+  }
+  .shortcuts,
+  .title {
+    display: none;
+  }
+  #save {
+    margin-left: auto;
+  }
+  .keys button {
+    min-height: 52px;
+    font-size: 18px;
+  }
+  .strip,
+  .row {
+    font-size: 12px;
+  }
+  .switch button {
+    padding-inline: 9px;
+  }
+  .row {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .row select {
+    padding-inline: 5px;
+  }
+  fieldset {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  fieldset button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 780px) and (min-width: 576px) {
+  main {
+    margin: 18px auto;
+  }
+  progress {
+    margin: 15px 0 20px;
+  }
+  .deck {
+    margin-top: 16px;
+  }
+  canvas {
+    height: 102px;
+  }
+  .row {
+    margin-block: 6px;
+  }
+}

@@ -1,0 +1,7 @@
+# Comparison fixed before opening the new scores
+
+The primary contrast is **span versus v6**, trained on the same 500 recordings. The span model uses the 0.20 threshold and a cost of 0.01 per changed bar. It omits the alignment features. Judge it by the unshifted, pooled complete-chorus F1 at ±3 seconds on every recording in [reserve.txt](reserve.txt). Use 10,000 paired draws of whole recordings (seed 42). A gain whose 95% interval crosses zero is insufficient to justify replacing v6. Check ±1 second navigation, chorus coverage, true positive count, false calls on songs without an annotated chorus and runtime for tradeoffs.
+
+Report simple averaging, unprotected selection (0.26, no coverage term), the extra alignment features and the joint sequence model as exploratory contrasts. Keep them even if they score worse. No choosing a new winner on the reserved recordings. Use the annotations without fitting offsets. The stricter checks include ±1 second, the nearest available musical edges, and a separate audit on the annotated beat grid. For that audit require both endpoints within half a beat and the same rounded beat count. Do not use the annotated beats for training or inference.
+
+The first three groups of [groups.csv](groups.csv) were available for development. The other two were set aside for a 300-train/200-validation rehearsal with all model stages refitted. These 500 recordings have a history of prior development. The old 100 are a regression check. Only the 74 reserved recordings test the frozen comparison on previously unused songs.

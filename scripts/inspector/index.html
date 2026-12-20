@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Section inspector · Stem Player</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          d="M6 3.9Q6 2 8 3L21 11Q22.5 12 21 13L8 21Q6 22 6 20Z"
+          fill="currentColor"
+          stroke="none"
+        />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4" /></symbol>
+      <symbol id="skip" viewBox="0 0 24 24">
+        <path d="M5 5v14l10-7zM18 5v14" fill="currentColor" stroke-width="2" />
+      </symbol>
+      <symbol id="repeat" viewBox="0 0 24 24">
+        <path d="M17 2l4 4-4 4M21 6H8a5 5 0 0 0-5 5v1m4 10-4-4 4-4M3 18h13a5 5 0 0 0 5-5v-1" />
+      </symbol>
+      <symbol id="flag" viewBox="0 0 24 24">
+        <path d="M5 21V4q4-2 8 0t7 0v10q-4 2-7 0t-8 0" />
+      </symbol>
+      <symbol id="open" viewBox="0 0 24 24">
+        <path d="M3 18V6q0-2 2-2h5l3 3h6q2 0 2 2v1M3 19l2-8h17l-2 8z" />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path d="M3 9v6h4l5 4V5L7 9zM16 8q4 4 0 8m3-11q7 7 0 14" />
+      </symbol>
+      <symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" /></symbol>
+    </svg>
+    <header>
+      <div class="brand">
+        <img src="/icon.svg" width="38" height="38" alt="" /><b>stem<br />player</b>
+      </div>
+      <h1>Section inspector</h1>
+      <div class="actions" id="actions" hidden>
+        <button id="export" disabled>
+          <svg><use href="#save" /></svg><span>Export flags</span><output id="count">0</output>
+        </button>
+        <button class="primary" id="choose">
+          <svg><use href="#open" /></svg>Open song
+        </button>
+        <input id="file" hidden type="file" accept="audio/*,.flac,.m4a,.wav,.aif,.aiff,.mp3,.ogg" />
+      </div>
+    </header>
+    <main>
+      <section id="picker">
+        <svg class="signal" viewBox="0 0 162 66" aria-hidden="true" stroke-width="6">
+          <path stroke="#8c78b5" d="M6 30v6m10-16v26m10-20v14" />
+          <path stroke="#379aac" d="M36 16v34m10-43v52m10-41v30m10-24v18" />
+          <path stroke="#db7356" d="M76 11v44m10-50v56m10-40v14m10-20v36m10-45v54" />
+          <path stroke="#689c7b" d="M126 21v24m10-29v34m10-26v18m10-12v6" />
+        </svg>
+        <h2>Drop a song here</h2>
+        <p>Compare the new section detector with Player v6.</p>
+        <button class="primary" id="pick">
+          <svg><use href="#open" /></svg>Open song
+        </button>
+        <p id="firstStatus" role="status"></p>
+        <small>Audio stays on this Mac.</small>
+      </section>
+      <div id="workspace" hidden>
+        <div class="track">
+          <div>
+            <h2 id="title"></h2>
+            <p id="description"></p>
+          </div>
+          <p id="status" role="status"></p>
+        </div>
+        <div id="deck">
+          <div class="screen">
+            <div class="rail">
+              <div class="railTop">
+                <span id="position">0:00</span><span id="duration">/ 1:36</span>
+              </div>
+              <button data-side="new"><kbd>A</kbd><span>New model</span></button>
+              <button data-side="v6"><kbd>B</kbd><span>Player v6</span></button>
+            </div>
+            <div class="scroll" id="scroll">
+              <div id="plot">
+                <canvas
+                  id="wave"
+                  tabindex="0"
+                  role="slider"
+                  aria-label="Song position"
+                  aria-valuemin="0"
+                  aria-valuenow="0"
+                  aria-valuemax="96"
+                ></canvas>
+                <div class="lane" id="new"></div>
+                <div class="lane" id="v6"></div>
+                <div id="cursor"></div>
+              </div>
+            </div>
+          </div>
+          <div class="transport">
+            <div class="selection"><strong id="section">Intro</strong><span id="range"></span></div>
+            <div class="controls">
+              <button id="prev" aria-label="Previous section" title="Previous section (J)">
+                <svg><use href="#skip" /></svg>
+              </button>
+              <button id="toggle" class="primary" aria-label="Play" title="Play or pause (Space)">
+                <svg><use href="#play" /></svg>
+              </button>
+              <button id="next" aria-label="Next section" title="Next section (K)">
+                <svg><use href="#skip" /></svg>
+              </button>
+            </div>
+            <div class="sound">
+              <button id="loop" aria-pressed="false" title="Loop selected section (L)">
+                <svg><use href="#repeat" /></svg>Loop
+              </button>
+              <label
+                ><svg><use href="#volume" /></svg
+                ><input
+                  type="range"
+                  id="volumeControl"
+                  min="0"
+                  max="100"
+                  value="65"
+                  aria-label="Volume"
+              /></label>
+            </div>
+          </div>
+        </div>
+        <div class="hint">
+          <p>Click a section to hear it. Use the flag to mark a mistake.</p>
+          <p class="keys">
+            <kbd>Space</kbd> Play <kbd>A</kbd><kbd>B</kbd> Compare <kbd>F</kbd> Flag
+          </p>
+        </div>
+        <div class="columns">
+          <section>
+            <h3><kbd>A</kbd> New model <span id="newCount"></span></h3>
+            <div id="newList"></div>
+          </section>
+          <section>
+            <h3><kbd>B</kbd> Player v6 <span id="v6Count"></span></h3>
+            <div id="v6List"></div>
+          </section>
+        </div>
+        <footer>
+          Drop an audio file anywhere to compare it. Processing and feedback stay on this Mac.
+        </footer>
+      </div>
+    </main>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <form id="feedback">
+        <div class="row">
+          <h2 id="reviewTitle">Flag section</h2>
+          <button type="button" id="cancel" aria-label="Close">
+            <svg><use href="#close" /></svg>
+          </button>
+        </div>
+        <p id="reviewInfo"></p>
+        <div class="previews">
+          <button type="button" id="startPreview" aria-pressed="false">
+            <svg><use href="#play" /></svg>Hear start
+          </button>
+          <button type="button" id="endPreview" aria-pressed="false">
+            <svg><use href="#play" /></svg>Hear end
+          </button>
+        </div>
+        <fieldset>
+          <legend>What sounds wrong?</legend>
+          <label><input type="checkbox" value="label" />Wrong section name</label>
+          <label><input type="checkbox" value="start" />Start is off</label>
+          <label><input type="checkbox" value="end" />End is off</label>
+          <label><input type="checkbox" value="missing" />Missing a section here</label>
+        </fieldset>
+        <label for="note">Notes (optional)</label>
+        <textarea
+          id="note"
+          rows="3"
+          maxlength="500"
+          placeholder="The chorus starts two bars earlier…"
+        ></textarea>
+        <p role="alert" id="problem"></p>
+        <div class="row">
+          <button type="button" id="remove">Remove flag</button
+          ><button class="primary" id="saveFlag">Save flag</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="drop" hidden>Drop a song here</div>
+  </body>
+</html>

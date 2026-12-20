@@ -1,0 +1,14 @@
+# Section role study protocol
+
+Fixed before evaluating the 40 reserved recordings. This is a local benchmark. Keep the player unchanged.
+
+- **Primary comparison** uses guided naming versus the existing span selector. Keep exactly the same chorus runs. Compare the equal-weight average of the nine pooled duration F1 scores on the entire reserve. Report the score over the eight previously supported labels separately because a baseline without bridge starts at zero on that class.
+- **Naming alone** uses one decision per reference phrase. Snap cuts to the closest available musical bars in order, retaining at least one bar per phrase. Compare v6, independent classification, bidirectional sequence modeling, and sequence modeling with explicit pairwise comparisons. Report class F1 and accuracy. Keep generic or ambiguous annotations out of role supervision and the class scores.
+- **Navigation** uses detected cuts. Keep the earlier unshifted ±1 and ±3 second benchmark and the original chorus rules. Score every method on the same tracks. Include free classification on the v6 phrase cuts, a version with the span selector's chorus runs locked, and an exploratory trim of multi-phrase choruses. Never fit offsets.
+- Draw 10,000 matched bootstrap samples of whole recordings with seed 42. Investigate whether a gain comes from bridge support alone, whether post-chorus predictions are trustworthy, and whether first and last roles or instrumental sections suffer. Comparisons beyond the primary are exploratory. Do not select another method after seeing reserve results.
+
+## Split
+
+[465 training IDs](train.txt) and [40 test IDs](reserve.txt) use the same pinned data as the [original study](../sections-set.md). I excluded the 695 prior benchmark IDs and 36 IDs used for listening, normalized titles from that union, nonempty MusicBrainz and AcoustID matches, and songs over six minutes. Names follow the [earlier normalization](../section-study/method.md). I walked SHA-256 order of `role-study-1:<File>` and kept one song per normalized main artist and title, leaving 63. I took the 40 with the fewest artist matches among the 500, ties in hash order. Fourteen had no artist matches. I removed 35 matching training songs for the others, then refitted all stages including v6. No test artist or title matches training by this normalization. Prior historical experiments may have seen the same artist, and aliases or featured performers may overlap.
+
+Development used the [previous grouped folds](../section-study/groups.csv) restricted to the 465. I trained on folds 0–2 (279 songs), evaluated on 3–4 (186 songs), and used that comparison to select guided naming. Then I trained on all 465 with five grouped folds. The supervision for the second stage always comes from first-stage predictions made with that song's group excluded. The reserved tracks never participate in fitting. A separate listening task is outside the scope of this label test.
