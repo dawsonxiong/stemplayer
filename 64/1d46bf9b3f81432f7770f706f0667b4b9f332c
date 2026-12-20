@@ -1,0 +1,321 @@
+docs/research/section-study/method.md
+  s_77ecf9e2f51a57::t_c4cafadebd0dc9 87-92
+  s_77ecf9e2f51a57::t_5198f28dd5aaf6 62-82,84-86
+  s_77ecf9e2f51a57::t_66e42df1b5a578 1-61
+  s_77ecf9e2f51a57::t_7e045b6e15913d 83
+scripts/listening/server.py
+  s_77ecf9e2f51a57::t_39e7a985b7f62d 1-193
+docs/research/section-study/reserve-errors.csv
+  s_77ecf9e2f51a57::t_bbb64437aa41d5 1-415
+docs/research/roles/phrases.csv
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1-414
+docs/research/sections-64.txt
+  s_7b87b42f6b09e2::t_723517f952f798 1-64
+scripts/structure_audit.py
+  s_77ecf9e2f51a57::t_93890cb29464a4 10,17-24
+  s_77ecf9e2f51a57::t_fe201050cf8ffd 1-9,11-16,25-81
+scripts/inspector/README.md
+  s_77ecf9e2f51a57::t_f41d68b96443f3 1-20
+  s_77ecf9e2f51a57::t_8b283c4c1a5f8f 21
+docs/research/section-study/reserve-results.csv
+  s_77ecf9e2f51a57::t_bbb64437aa41d5 1-121
+scripts/structure_study.py
+  s_77ecf9e2f51a57::t_553f0a64b4aab0 2-143
+  s_77ecf9e2f51a57::t_3f62a400396720 1
+scripts/sections-eval.py
+  s_7b87b42f6b09e2::t_6f0db733391a98 155,176,189,205-209,213-214,216-217
+  s_7b87b42f6b09e2::t_6266ff56f5fc46 59,159,165,192-194,256-257
+  s_7b87b42f6b09e2::t_f3dc69fa7c764f 12,178-180,195-196,241-242,248
+  s_7b87b42f6b09e2::t_745bbf92957164 47,169,171,200
+  s_7b87b42f6b09e2::t_956e072dea4b4c 76-79,81,160-162,170
+  s_7b87b42f6b09e2::t_5ec8a618945fbc 9,14,44,163-164,166-168,173,177,191,218,220-223,225,236-238,260
+  s_7b87b42f6b09e2::t_045c2e1ea8a08c 10-11,243,249
+  s_7b87b42f6b09e2::t_a668e431f727a4 197,262
+  s_7b87b42f6b09e2::t_1d8c39562c4463 174,181-186,188,198,215,239,246-247,250
+  s_7b87b42f6b09e2::t_61847e49835847 6-8,45,172,175,190,201-204,210-212,219,224,226-230,251
+  s_7b87b42f6b09e2::t_21f052b4402c5c 13,187,199,240,244,261
+  s_7b87b42f6b09e2::t_0d88ea583bc3bc 231-232
+scripts/listening/README.md
+  s_77ecf9e2f51a57::t_59eaccfc8cdcc4 1-34
+docs/research/roles/results.csv
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1-459
+modal/tests/test_section_metrics.py
+  s_7b87b42f6b09e2::t_045c2e1ea8a08c 113-116
+  s_7b87b42f6b09e2::t_140eae01118e46 3,5,14,103-108,117-118,137-154
+  s_7b87b42f6b09e2::t_0aa9f340d5b141 15,17-38
+  s_7b87b42f6b09e2::t_c77d69bbbb54b8 119-136
+  s_7b87b42f6b09e2::t_50b80e13951497 75-85
+  s_7b87b42f6b09e2::t_538230c4b9c6af 109-110
+  s_7b87b42f6b09e2::t_6f0db733391a98 59-60
+  s_7b87b42f6b09e2::t_094980f6b06941 1-2,4,6-13,16,39-56,58,61-66,86-102
+  s_7b87b42f6b09e2::t_4da80f178c3ca4 57,67-74,111-112
+scripts/listening/songs.txt
+  s_77ecf9e2f51a57::t_2cbfb5373ac28e 1-36
+scripts/inspector/app.css
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 736-801
+  s_77ecf9e2f51a57::t_60fc6c968b0c38 1
+  s_77ecf9e2f51a57::t_e49901fc2f3809 2-735
+scripts/role_audit.py
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1,3-8,11-15,17,19,21-30,39,55,71
+  s_77ecf9e2f51a57::t_311a7e79708287 2,9-10,16,18,20,31-38,40-54,56-70
+docs/research/structure/cross-artists.csv
+  s_77ecf9e2f51a57::t_d1722520ffcca2 1-77
+scripts/section_limits.py
+  s_7b87b42f6b09e2::t_a668e431f727a4 1-5,8-16,18-20,24-66,68-70,72-77,79-88,90-95
+  s_7b87b42f6b09e2::t_6575cd1a486652 78
+  s_7b87b42f6b09e2::t_045c2e1ea8a08c 98,100
+  s_7b87b42f6b09e2::t_ffb0647688814e 6-7,17,21-23,67,71,89,96-97,99,101
+docs/research/section-study/reserve.txt
+  s_77ecf9e2f51a57::t_819611ca3d02f9 1-74
+scripts/section_study.py
+  s_77ecf9e2f51a57::t_4d826d9c7544a2 232-245
+  s_77ecf9e2f51a57::t_689b14d24c0db9 10,116-128,134,149,151-164,183-184,286,296,360
+  s_77ecf9e2f51a57::t_8a4bce25430fdf 33-44,49
+  s_77ecf9e2f51a57::t_18a66a094e49be 129-133,135-147,150,307-311,327
+  s_77ecf9e2f51a57::t_dbea34abb1c270 1-9,11-32,45-48,50-54,56-78,114-115,165-182,185-220,262-285,287-295,297-306,312-326,328-343,345-346,348,352-359,361-364,368-369
+  s_77ecf9e2f51a57::t_fd834fd2eab6a6 259
+  s_77ecf9e2f51a57::t_11700fd4fc60e0 221-231,246-258,260-261,344,366-367
+  s_77ecf9e2f51a57::t_6e494b7c04e983 55,79-113,347,349-350,365
+  s_77ecf9e2f51a57::t_a811d67e1084f2 148,351
+scripts/inspector/app.js
+  s_77ecf9e2f51a57::t_e49901fc2f3809 1,3-11,14-22,24-29,34-35,41-58,64-70,75-76,78,81-82,86-99,102-108,110,113,118-131,133-139,143,146,148-157,159-163,166,169-171,173,175,177,188-190,192-193,195-197,199-206,210-251,254-257,262-264,266-280,282-303,307-308,312-331,333-338,340-341,343-344,346-352,357-372,405,408-526
+  s_77ecf9e2f51a57::t_090804053fb857 2,12-13,30-33,39-40,59-63,71-74,77,79,84,100-101,109,114-117,132,140-142,144-145,147,158,164-165,167-168,172,174,176,185-187,191,194,198,207-209,252-253,258-261,265,281,304-306,309-311,332,345,353-356
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 23,112,178-184,339,342,373-404,406-407
+  s_77ecf9e2f51a57::t_768e030f917a49 36-38,80,83,85,111
+docs/research/roles/navigation.csv
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1-420
+scripts/listening/app.css
+  s_77ecf9e2f51a57::t_14b9db12cac22b 22,28,31,35,44,47,53,59,63,74,77,80,83,91,96,103,113,117,123,126,133,138,141,146,152,156,162,168,178,183,187,194,199,202,205,208,214,219,225,229,233,237,242,247,253,257,261,265,272,278,283,287,292,295,302,308,313,317-318,321-322,324-325,328,332,335,339,341,343,346-347,350,353,357,360-378
+  s_77ecf9e2f51a57::t_073338648a5689 1-19,155,186,252,255
+  s_77ecf9e2f51a57::t_d9b70fa26c33f3 20-21,23-27,29-30,32-34,36-43,45-46,48-52,54-58,60-62,64-73,75-76,78-79,81-82,84-90,92-95,97-102,104-112,114-116,118-122,124-125,127-132,134-137,139-140,142-145,147-151,153-154,157-161,163-167,169-177,179-182,184-185,188-193,195-198,200-201,203-204,206-207,209-213,215-218,220-224,226-228,230-232,234-236,238-241,243-246,248-251,254,256,258-260,262-264,266-271,273-277,279-282,284-286,288-291,293-294,296-301,303-307,309-312,314-316,319-320,323,326-327,329-331,333-334,336-338,340,342,344-345,348-349,351-352,354-356,358-359
+docs/research/section-study/reserve-songs.csv
+  s_77ecf9e2f51a57::t_bbb64437aa41d5 1-445
+docs/research/section-study/validation-results.csv
+  s_77ecf9e2f51a57::t_66e42df1b5a578 1-115
+docs/research/sections-train.txt
+  s_7b87b42f6b09e2::t_2493fe3bfc2c73 1-500
+docs/research/sections-64.csv
+  s_7b87b42f6b09e2::t_dd4096a24dfcf0 1-65
+docs/research/section-study/grid.csv
+  s_77ecf9e2f51a57::t_4d826d9c7544a2 1-208
+docs/research/section-study/README.md
+  s_77ecf9e2f51a57::t_7e045b6e15913d 1-53
+scripts/listening/listening.spec.mjs
+  s_77ecf9e2f51a57::t_077d27270e9a31 1-49
+docs/research/structure/protocol.md
+  s_77ecf9e2f51a57::t_450600542aa4aa 1-14
+scripts/listening/playwright.config.mjs
+  s_77ecf9e2f51a57::t_077d27270e9a31 1-9
+scripts/inspector/inspector.spec.mjs
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 1-93
+  s_77ecf9e2f51a57::t_fca9662bcdd968 94-95
+docs/research/roles/README.md
+  s_77ecf9e2f51a57::t_1dd02c1b63f60a 1-50
+scripts/loop_pairs.py
+  s_77ecf9e2f51a57::t_7166083c8eff28 133-151,153-154,157,161-163
+  s_77ecf9e2f51a57::t_874e1259d677e8 1-132,155-156,158-160
+  s_77ecf9e2f51a57::t_f5536f3c590c1b 152
+docs/research/roles/limits.csv
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1-81
+docs/research/structure/followup-last.csv
+  s_77ecf9e2f51a57::t_c8b7bd53751e04 1-77
+modal/tests/test_section_study.py
+  s_77ecf9e2f51a57::t_9abd5403dc46e1 1-104
+  s_77ecf9e2f51a57::t_e67698b1067eb4 105-135
+scripts/role_model.py
+  s_77ecf9e2f51a57::t_97e6143757e90a 1-183
+  s_77ecf9e2f51a57::t_efbfdd9a329c0b 184-224
+scripts/listening/listen.js
+  s_77ecf9e2f51a57::t_14b9db12cac22b 1-270
+  s_77ecf9e2f51a57::t_45b60c9798ade8 271-313
+scripts/structure_net.py
+  s_77ecf9e2f51a57::t_a7d213df4199be 212,215-216
+  s_77ecf9e2f51a57::t_553f0a64b4aab0 2-211,213-214,217-220
+  s_77ecf9e2f51a57::t_12711978232be8 1
+docs/research/sections-set.md
+  s_7b87b42f6b09e2::t_ef6bffe1f17d0a 7-28
+  s_7b87b42f6b09e2::t_cd25425c3c4967 194-214,258-259
+  s_7b87b42f6b09e2::t_7d94f3383802f1 5-6,29-38,57-71,128-129,181-182,251
+  s_7b87b42f6b09e2::t_474646400f8f3e 145
+  s_7b87b42f6b09e2::t_840462052940c5 134-144,146-154
+  s_7b87b42f6b09e2::t_9be52313d98955 132-133,155-180,183,185-189,252-254
+  s_7b87b42f6b09e2::t_23b3b4ff15275b 72-73,94-98,101-127,130-131,184,235
+  s_7b87b42f6b09e2::t_90bbd73ce037ae 3-4
+  s_7b87b42f6b09e2::t_b9b2d0107e2ed5 190-193,239-250,255-256,260-285,312,317,324,339
+  s_7b87b42f6b09e2::t_9167c917d79610 215-234,236-238
+  s_7b87b42f6b09e2::t_542249b341e945 74-84,86-93,99-100
+  s_7b87b42f6b09e2::t_0cd3d1ec0293df 314-316,318-323,325-327,329-338,340,342,344,346,348-355,404
+  s_7b87b42f6b09e2::t_95c515c10b0ef5 39-56
+  s_7b87b42f6b09e2::t_f1d4805f9558ec 85,257
+  s_7b87b42f6b09e2::t_ce599d1fdc7b1d 328,341,343,345,347,372-374,376
+  s_7b87b42f6b09e2::t_8552e1031a46a4 313
+scripts/listening/fixture.py
+  s_77ecf9e2f51a57::t_077d27270e9a31 1-26
+docs/research/section-study/groups.csv
+  s_77ecf9e2f51a57::t_819611ca3d02f9 1-501
+scripts/section_corpus.py
+  s_7b87b42f6b09e2::t_045c2e1ea8a08c 31-37,213,215
+  s_7b87b42f6b09e2::t_a668e431f727a4 47-48,100-109
+  s_7b87b42f6b09e2::t_0093b83c6c550a 30,38,115,216
+  s_7b87b42f6b09e2::t_82cc07ac2765f1 203-206
+  s_7b87b42f6b09e2::t_9580f2e311885a 29
+  s_7b87b42f6b09e2::t_5c8d70eed7b231 39,114,116,129,147-154
+  s_7b87b42f6b09e2::t_77e299a703ee44 3-4,186-187,191,194-197
+  s_7b87b42f6b09e2::t_03f03733e3f72f 17,188-190
+  s_7b87b42f6b09e2::t_4f15ee4a3d47a5 1-2,5-16,18-28,40-46,49-99,110-113,117-118,123-125,135-146,155-161,163-185,192-193,198-202,207-212,214
+  s_7b87b42f6b09e2::t_956e072dea4b4c 119-122,126-128,130-134,162
+scripts/structure_data.py
+  s_77ecf9e2f51a57::t_553f0a64b4aab0 2-58
+  s_77ecf9e2f51a57::t_228f4b6a03537c 1
+scripts/inspector/playwright.config.mjs
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 1-15
+  s_77ecf9e2f51a57::t_c4022af60173b5 16
+docs/research/structure/artists.csv
+  s_77ecf9e2f51a57::t_768789f241962e 1-618
+modal/tests/test_roles.py
+  s_77ecf9e2f51a57::t_311a7e79708287 43,90-99
+  s_77ecf9e2f51a57::t_4c074dde5ea030 1-42,44-89
+docs/research/structure/followup-cross.csv
+  s_77ecf9e2f51a57::t_a2dc6f964837ea 1-77
+docs/research/section-study/regression-results.csv
+  s_77ecf9e2f51a57::t_8d24b83fa12333 1-115
+scripts/structure_followup.py
+  s_77ecf9e2f51a57::t_1b50c4c325b14d 2-90,94-117
+  s_77ecf9e2f51a57::t_b51607b9d35dc9 91-93
+  s_77ecf9e2f51a57::t_780d1f4a47c467 1
+scripts/role_metrics.py
+  s_77ecf9e2f51a57::t_9fb0afe581ac0f 1-6,8-42,59-86
+  s_77ecf9e2f51a57::t_2023a41fe44ee7 7,43-58
+scripts/structure_decode.py
+  s_77ecf9e2f51a57::t_1b50c4c325b14d 4,6-7,15,39-58,73-76,111-112,137-138,158-160,162-168,170-212,214,217-218,227,233-242
+  s_77ecf9e2f51a57::t_d1722520ffcca2 19,169
+  s_77ecf9e2f51a57::t_450600542aa4aa 1-3,5,9-13,17-18,20-23,25-28,34-36,63-68,96-97,100,104,106-107,113,116-118,120,122,125-130,132-133,139,141-143,146-149,151-154,232
+  s_77ecf9e2f51a57::t_553f0a64b4aab0 24,29-33,71-72,77-95,98-99,101-103,105,108-109,114-115,119,121,123-124,131,134-135,140,144-145,150,155-157,161,213,215,219-226,228-231
+  s_77ecf9e2f51a57::t_bac82463e03173 8,14,16,37-38,59-62,69-70,110,136,216
+scripts/section_spans.py
+  s_77ecf9e2f51a57::t_1f60ea1bf41469 35-38
+  s_77ecf9e2f51a57::t_482f6ca8c85703 220,227,230-233
+  s_77ecf9e2f51a57::t_dbea34abb1c270 78,80,133,204,207-216
+  s_77ecf9e2f51a57::t_819611ca3d02f9 1-34,39-77,79,81-132,134-203,205-206,217-219,221-226,228-229,234-251
+docs/research/roles/validation.csv
+  s_77ecf9e2f51a57::t_de2df6c32aaa08 1-459
+docs/research/roles/confusion.csv
+  s_77ecf9e2f51a57::t_3d5b75ba073b8a 1-37
+modal/tests/test_structure.py
+  s_77ecf9e2f51a57::t_fe201050cf8ffd 2-86
+  s_77ecf9e2f51a57::t_9147ff520df6a3 87-121
+  s_77ecf9e2f51a57::t_68da43b9a30232 1
+scripts/section_refinement.py
+  s_7b87b42f6b09e2::t_6575cd1a486652 1-119
+docs/research/sections-handoff.md
+  s_7b87b42f6b09e2::t_90bbd73ce037ae 1-4,9-77
+  s_7b87b42f6b09e2::t_cf18524493d8eb 5-8
+docs/research/sections-100.txt
+  s_7b87b42f6b09e2::t_4f15ee4a3d47a5 1-100
+docs/research/roles/method.md
+  s_77ecf9e2f51a57::t_1dd02c1b63f60a 56-57
+  s_77ecf9e2f51a57::t_de2df6c32aaa08 1-55
+scripts/role_study.py
+  s_77ecf9e2f51a57::t_970a9c12495314 1-21,29,32-35,39,41-112,120-136,139,143-148,151-204,215-237
+  s_77ecf9e2f51a57::t_c578474e60d61d 23-27,40,118-119,137,142,150,207-209
+  s_77ecf9e2f51a57::t_063cb43d896bcf 22,28,30-31,36-38,113-117,138,140-141,149,205-206,210-214
+docs/research/structure/README.md
+  s_77ecf9e2f51a57::t_bfa442504ad088 1-66
+docs/research/sections-holdout.txt
+  s_7b87b42f6b09e2::t_2493fe3bfc2c73 1-100
+scripts/train_sections.py
+  s_7b87b42f6b09e2::t_af8386f4f3c93c 106-107
+  s_7b87b42f6b09e2::t_6f7c76f1c05c23 49,115-120,123-127,137,139,150-151,153,156,158,161,163-165
+  s_7b87b42f6b09e2::t_2354244bbc36a3 129-132
+  s_7b87b42f6b09e2::t_2c681db4a014fc 23,25,43,72,85,100-105,108-112
+  s_7b87b42f6b09e2::t_10e677d030e1ac 1-6,24,26-42,44-48,50-71,73-74,86-89,121,138,148-149,152,154-155,157,159,162
+  s_7b87b42f6b09e2::t_1d8c39562c4463 140-147
+  s_7b87b42f6b09e2::t_3f278e85d44543 7-22,75-84,90-99,113-114,122,128,133-136,160,166-169
+scripts/inspector/index.html
+  s_77ecf9e2f51a57::t_e49901fc2f3809 3-132,141-161,163,172-189,191-194
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 164-171
+  s_77ecf9e2f51a57::t_0a6c0ae139a763 1-2,133-139,162,190,195
+  s_77ecf9e2f51a57::t_102862be0121bc 140
+scripts/listening/index.html
+  s_77ecf9e2f51a57::t_073338648a5689 1-94
+docs/research/section-study/development.csv
+  s_77ecf9e2f51a57::t_92d031ce0d405b 1-153
+scripts/inspector/server.py
+  s_77ecf9e2f51a57::t_4f2f0a193b7a91 2-188
+  s_77ecf9e2f51a57::t_c6cac62e9a95bd 1,189
+docs/research/structure/method.md
+  s_77ecf9e2f51a57::t_b51607b9d35dc9 1-54
+scripts/section_metrics.py
+  s_7b87b42f6b09e2::t_a44ec0f75ccd30 74-77,86
+  s_7b87b42f6b09e2::t_afdafcbd80340a 1-25,30-73,78-83,89-105
+  s_7b87b42f6b09e2::t_6f0db733391a98 84-85
+  s_7b87b42f6b09e2::t_50b80e13951497 26-29,87-88
+docs/research/structure/followup-dev.csv
+  s_77ecf9e2f51a57::t_a9f26bb684880a 1-77
+docs/research/roles/protocol.md
+  s_77ecf9e2f51a57::t_9c3a44221e3a51 1-14
+docs/research/roles/reserve.txt
+  s_77ecf9e2f51a57::t_14b2d9e87c75e5 1-40
+docs/research/roles/train.txt
+  s_77ecf9e2f51a57::t_c77e3d386348ce 1-465
+docs/research/section-study/protocol.md
+  s_77ecf9e2f51a57::t_f372c90566f5da 1-7
+docs/research/sections-48.txt
+  s_7b87b42f6b09e2::t_bcc2561061b331 1-48
+docs/research/sections-holdout.csv
+  s_7b87b42f6b09e2::t_673d68732668af 1-101
+docs/research/structure/check.csv
+  s_77ecf9e2f51a57::t_4fd078fa2cb646 1-91
+docs/research/structure/confusion.csv
+  s_77ecf9e2f51a57::t_7106b53f5498a2 1-46
+docs/research/structure/dev.csv
+  s_77ecf9e2f51a57::t_3fb4e1d5e4e1c1 1-91
+docs/research/structure/followup.md
+  s_77ecf9e2f51a57::t_640eda5cde3020 1-9
+docs/research/structure/groups.csv
+  s_77ecf9e2f51a57::t_4183803293d6c8 1-618
+docs/research/structure/last-train.txt
+  s_77ecf9e2f51a57::t_534c51d0c3dd68 1-558
+docs/research/structure/last.csv
+  s_77ecf9e2f51a57::t_e27557e4bd5e30 1-10
+docs/research/structure/reserve.csv
+  s_77ecf9e2f51a57::t_76682e8bbea376 1-45
+docs/research/structure/songs.csv
+  s_77ecf9e2f51a57::t_1a1f365a0b768b 1-45
+docs/research/structure/test.csv
+  s_77ecf9e2f51a57::t_e722cd6fd996a6 1-91
+modal/tests/test_loop_listening.py
+  s_77ecf9e2f51a57::t_7d33e45b9e3d53 1-70
+scripts/inspector/fixture.py
+  s_77ecf9e2f51a57::t_65849a6c4ae34c 1-82
+scripts/loop_audio.py
+  s_77ecf9e2f51a57::t_6ec615ce0274a5 1-91
+scripts/role_data.py
+  s_77ecf9e2f51a57::t_8285fdbe14c676 1-96
+scripts/section_sequence.py
+  s_77ecf9e2f51a57::t_086aab078663d1 1-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "641d46bf9b3f81432f7770f706f0667b4b9f332c",
+  "prompts": {},
+  "sessions": {
+    "s_77ecf9e2f51a57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28799-4848-7cb0-9d7e-42a3cfa85174",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    },
+    "s_7b87b42f6b09e2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28675-ee29-7fb2-8072-c1fad5d8966f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
