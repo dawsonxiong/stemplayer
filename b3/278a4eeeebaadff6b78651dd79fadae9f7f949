@@ -1,0 +1,93 @@
+app/components/ui/ControlRow.tsx
+  s_c900c7db690652::t_1b85da690e4798 9
+app/lib/task-id.ts
+  s_c900c7db690652::t_8037f1b4b5851a 1-14
+app/api/link/route.ts
+  s_c900c7db690652::t_f096ddb894d920 32,47,50,52
+app/components/Home.tsx
+  s_c900c7db690652::t_22bf5874aef2a7 48
+  s_c900c7db690652::t_042497cf0a7ee7 654-657,709
+  s_c900c7db690652::t_f2e7d040d8c574 665,784
+  s_c900c7db690652::t_a58afff9c734d3 127-131
+  s_c900c7db690652::t_64f2c7ed0d2bf7 553-556
+  s_c900c7db690652::t_2234a4b3a5829b 607,622-623,627
+  s_c900c7db690652::t_0d4441f2c0a0bc 277-281,332-336,339,461,592,630
+  s_c900c7db690652::t_538f1a3a5491bf 597,603-604
+  s_c900c7db690652::t_050a3462f00f10 716,726,738-747,758-762,776,781-783,785-786
+  s_c900c7db690652::t_f096ddb894d920 274
+  s_c900c7db690652::t_c2f76f625333a0 383,385-386,390-391,398-400,402,415,433,504,539,590,593-594,598,600,704-708,793,797
+  s_c900c7db690652::t_a5e6e3ae48a025 3,117-126,132-133,407-411
+  s_c900c7db690652::t_a9c3436f6dd560 115-116,595-596,606
+app/lib/links.test.ts
+  s_c900c7db690652::t_9af3a958429904 9-14
+  s_c900c7db690652::t_35c6cb696ffd2c 3-8,15
+app/lib/api.ts
+  s_c900c7db690652::t_f096ddb894d920 89
+app/components/device/MasterVolume.tsx
+  s_c900c7db690652::t_f2e7d040d8c574 78-79,85-86,90-92,103,141-150
+app/lib/jobs.server.ts
+  s_c900c7db690652::t_8037f1b4b5851a 11,18
+app/components/upload/UploadZone.tsx
+  s_c900c7db690652::t_8037f1b4b5851a 8,13,16,21,62-66,74,196,304,318,329,342-344
+  s_c900c7db690652::t_dd7fedcce2b89a 322,326,336-337
+  s_c900c7db690652::t_0d4441f2c0a0bc 330,355
+  s_c900c7db690652::t_22bf5874aef2a7 331-334
+app/api/separation-model.test.ts
+  s_c900c7db690652::t_042497cf0a7ee7 238-242
+  s_c900c7db690652::t_dd7fedcce2b89a 236
+  s_c900c7db690652::t_0d4441f2c0a0bc 237,245
+tests/e2e/history.spec.ts
+  s_c900c7db690652::t_35c6cb696ffd2c 50
+  s_c900c7db690652::t_0518fb3cc2855e 4-5,15,17,35,41-43,45-46,51-52
+  s_c900c7db690652::t_04e1d53c967981 1,6-8,12-14,16,18,23-34,40,44,47-49
+  s_c900c7db690652::t_163375c74fbf3e 9-11,19-22,36-39
+app/hooks/useKeyboardShortcuts.ts
+  s_c900c7db690652::t_22bf5874aef2a7 35
+app/app.css
+  s_c900c7db690652::t_f2e7d040d8c574 233-246,255-256
+  s_c900c7db690652::t_22bf5874aef2a7 145,162,166,169-172,196,263,265-266,268-274,279,323,379-380
+  s_c900c7db690652::t_1b85da690e4798 247-254
+  s_c900c7db690652::t_538f1a3a5491bf 3-8,267,318-322
+app/components/device/Device.tsx
+  s_c900c7db690652::t_64f2c7ed0d2bf7 96-100
+  s_c900c7db690652::t_538f1a3a5491bf 84
+app/components/effects/EffectsPanel.tsx
+  s_c900c7db690652::t_eb0f385f205fde 75,78
+tests/e2e/fixtures.ts
+  s_c900c7db690652::t_dd7fedcce2b89a 5,13
+  s_c900c7db690652::t_0518fb3cc2855e 20
+app/components/transport/TransportBar.tsx
+  s_c900c7db690652::t_22bf5874aef2a7 19-28
+app/components/transport/SongMenu.tsx
+  s_c900c7db690652::t_64f2c7ed0d2bf7 109-113
+  s_c900c7db690652::t_3493a489c541af 40,64-65,67,74-75,96-102,180-184
+app/components/transport/KeyboardShortcuts.tsx
+  s_c900c7db690652::t_f984ca49227de4 47
+  s_c900c7db690652::t_f327f376012045 74
+  s_c900c7db690652::t_366c36e61f284f 51,61-62
+app/lib/stem-cache.ts
+  s_c900c7db690652::t_f096ddb894d920 29-31,36,43
+app/api/upload/route.ts
+  s_c900c7db690652::t_f096ddb894d920 57-58,60
+app/components/transport/SectionControl.tsx
+  s_c900c7db690652::t_22bf5874aef2a7 51
+app/components/ui/Segmented.tsx
+  s_c900c7db690652::t_eb0f385f205fde 3,14,24
+  s_c900c7db690652::t_1b85da690e4798 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b3278a4eeeebaadff6b78651dd79fadae9f7f949",
+  "prompts": {},
+  "sessions": {
+    "s_c900c7db690652": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291be-3c86-75d0-952e-13736b5a052a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
