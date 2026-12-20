@@ -54,10 +54,10 @@ export async function POST(request: Request) {
   // Only the separation job writes this index, from the bytes it actually
   // processed, so a client can't claim one song's hash for another's audio.
   if (hash && SHA256.test(hash)) {
-    const cachedId = await findCachedTask(env, stemCacheKey(hash, model));
-    if (cachedId) {
+    const hit = await findCachedTask(env, stemCacheKey(hash, model));
+    if (hit) {
       cacheEvent("upload", model, "hit");
-      return Response.json({ taskId: cachedId, cached: true });
+      return Response.json({ taskId: hit.taskId, cached: true });
     }
   }
 

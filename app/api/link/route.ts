@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     const hit = await findCachedTask(env, direct);
     if (hit) {
       cacheEvent("link", model, "hit");
-      return Response.json({ taskId: hit, cached: true });
+      return Response.json({ ...hit, cached: true });
     }
   }
   let link: ResolvedLink;
@@ -44,12 +44,12 @@ export async function POST(request: Request) {
   }
 
   // The same song split before: no download and no GPU run.
-  const cachedId = direct
+  const hit = direct
     ? null
     : await findCachedTask(env, linkCacheKey(link.provider, link.cacheId, model));
-  if (cachedId) {
+  if (hit) {
     cacheEvent("link", model, "hit");
-    return Response.json({ taskId: cachedId, cached: true });
+    return Response.json({ taskId: hit.taskId, title: hit.title ?? link.title, cached: true });
   }
   if (!(await allowed(request, "ticket"))) return ticketLimit();
   cacheEvent("link", model, "miss");

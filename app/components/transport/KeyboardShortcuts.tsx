@@ -44,11 +44,11 @@ export function KeyboardShortcuts({ open, onClose }: { open: boolean; onClose: (
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="mx-4 my-auto max-w-lg rounded-panel sm:mx-auto border border-line bg-page p-0 text-ink backdrop:bg-ink/20"
+      className="m-auto rounded-panel border border-line bg-page p-0 text-ink backdrop:bg-ink/20"
     >
       <div className="flex flex-col gap-4 p-5">
         <div className="flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-body font-medium">
+          <h2 id={titleId} className="text-headline">
             Keyboard shortcuts
           </h2>
           <button
@@ -58,8 +58,8 @@ export function KeyboardShortcuts({ open, onClose }: { open: boolean; onClose: (
             className="btn-icon btn-icon-sm -mr-1 text-ink-muted"
           >
             <svg
-              width="14"
-              height="14"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -71,7 +71,7 @@ export function KeyboardShortcuts({ open, onClose }: { open: boolean; onClose: (
             </svg>
           </button>
         </div>
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-caption">
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-left text-body">
           {SHORTCUTS.map(([keys, action]) => (
             <Fragment key={action}>
               <dt>

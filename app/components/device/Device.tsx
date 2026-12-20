@@ -81,7 +81,7 @@ export function Device({ audioEngine }: DeviceProps) {
   );
 
   return (
-    <div className="flex w-full flex-col items-center gap-8">
+    <div className="flex w-full flex-col items-center gap-8 short-screen:gap-3">
       <DeviceScene
         volumes={audibleLevels(volumes, isolated)}
         amplitudes={amplitudes}
@@ -93,7 +93,11 @@ export function Device({ audioEngine }: DeviceProps) {
       />
 
       {status === "ready" && (
-        <div role="group" aria-label="Stem levels" className="relative z-10 flex gap-7">
+        <div
+          role="group"
+          aria-label="Stem levels"
+          className="relative z-10 flex w-full max-w-72 justify-between"
+        >
           {stemNames.map((name) => (
             <Slider key={name} stemName={name} audioEngine={audioEngine} />
           ))}

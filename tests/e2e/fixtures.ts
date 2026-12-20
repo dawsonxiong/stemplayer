@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { BrowserContext } from "@playwright/test";
 
-export const TASK_ID = "smoke-test-task";
+export const TASK_ID = "00000000-0000-4000-8000-000000000001";
 const STEM_HOST = "https://stems.fixtures.test";
 const STEMS = ["vocals", "drums", "bass", "other"] as const;
 const dir = fileURLToPath(new URL("../fixtures/stems/", import.meta.url));
@@ -10,14 +10,14 @@ const dir = fileURLToPath(new URL("../fixtures/stems/", import.meta.url));
 /** Serves a finished job from tests/fixtures/stems (made by
  *  scripts/make-test-stems.py) instead of R2 and the API. On the context,
  *  so the decoder worker's fetches are served too. */
-export async function stubFinishedJob(page: BrowserContext): Promise<void> {
+export async function stubFinishedJob(page: BrowserContext, title = "Smoke test"): Promise<void> {
   await page.route(/\/api\/(wake|warm)/, (route) => route.fulfill({ status: 204 }));
 
   await page.route(`**/api/stems/${TASK_ID}`, (route) =>
     route.fulfill({
       json: {
         stems: Object.fromEntries(STEMS.map((s) => [s, `${STEM_HOST}/${s}.mp3`])),
-        title: "Smoke test",
+        title,
         createdAt: Date.now(),
         matchedVideo: null,
         // Stored 6 dB down, as production stores them.

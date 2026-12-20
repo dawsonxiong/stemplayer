@@ -32,6 +32,7 @@ const STEM_CODES: Record<string, StemName> = {
 export function useKeyboardShortcuts(audioEngine: AudioEngine | null) {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.target instanceof Element && e.target.closest('dialog, [role="menu"]')) return;
       // Form controls own their keys; a focused button owns Space and Enter.
       if (
         e.target instanceof HTMLInputElement ||

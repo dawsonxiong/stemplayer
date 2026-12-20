@@ -26,19 +26,21 @@ async function stemsExist(env: Env, stems: Record<string, string>): Promise<bool
   return found.length > 0 && found.every(Boolean);
 }
 
-/** The finished task an index key points at, if its stems are still available. */
-export async function findCachedTask(env: Env, indexKey: string): Promise<string | null> {
+/** Keep the link title from the job we already read, so the player can show
+ *  it while it requests the stem URLs. */
+export async function findCachedTask(env: Env, indexKey: string) {
   const taskId = await env.JOBS.get(indexKey);
   if (!taskId) return null;
   const job = await getJob<{
     status: string;
+    title?: string;
     stems?: Record<string, string>;
   }>(taskId);
   if (job?.status !== "ready" || !job.stems) return null;
 
   // Otherwise every later try of this song gets the same missing files.
   try {
-    if (await stemsExist(env, job.stems)) return taskId;
+    if (await stemsExist(env, job.stems)) return { taskId, title: job.title };
   } catch (err) {
     // A cache check that can't finish is a miss, not a failed upload.
     console.error("Stem cache check failed", err);

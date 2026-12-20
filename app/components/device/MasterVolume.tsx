@@ -75,22 +75,21 @@ export function KeyControl() {
   const key = songKey(analysisKey, override);
   const shifted = key && transposeKey(key, transpose);
 
-  // In pieces that each stay on one line, so a narrow row breaks a reading
-  // after its dot or at an arrow, never inside a key's name.
+  // Keep the key change together, with its Camelot codes on the next
+  // line when there isn't room for both.
   let reading: string[];
   if (!key) reading = [transpose === 0 ? "Original" : `${signed(transpose)} semitones`];
   else if (transpose === 0) reading = [`${shortName(key)} ·`, camelot(key)];
   else
     reading = [
-      `${shortName(key)} →`,
-      `${shortName(shifted!)} ·`,
-      `${camelot(key)} →`,
-      camelot(shifted!),
+      `${shortName(key)} → ${shortName(shifted!)} ·`,
+      `${camelot(key)} → ${camelot(shifted!)}`,
     ];
 
   return (
-    <ControlRow label="Key">
-      <div className="flex items-center gap-1">
+    <div className="key-row">
+      <span className="text-caption text-ink-muted">Key</span>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           className="btn-icon text-body text-ink-muted"
@@ -101,7 +100,7 @@ export function KeyControl() {
         >
           −
         </button>
-        <label className="relative min-w-0 flex-1 cursor-pointer text-center text-caption text-ink tabular-nums pointer-coarse:py-3">
+        <label className="relative min-w-0 flex-1 cursor-pointer content-center rounded-key text-center text-caption text-ink tabular-nums pointer-coarse:min-h-11">
           <span aria-live="polite">
             {reading.map((piece, i) => (
               <Fragment key={piece}>
@@ -138,16 +137,16 @@ export function KeyControl() {
         >
           +
         </button>
-        <button
-          type="button"
-          onClick={toggleKeepPitch}
-          aria-pressed={keepPitch}
-          title="Speed changes keep the pitch"
-          className={`touch-target shrink-0 rounded-full border border-line px-2.5 py-1 text-caption transition-colors ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
-        >
-          Keep pitch
-        </button>
       </div>
-    </ControlRow>
+      <button
+        type="button"
+        onClick={toggleKeepPitch}
+        aria-pressed={keepPitch}
+        title="Speed changes keep the pitch"
+        className={`touch-target rounded-full border border-line px-1.5 py-1 text-caption transition-colors @sm:px-2.5 ${keepPitch ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+      >
+        Keep pitch
+      </button>
+    </div>
   );
 }

@@ -5,17 +5,20 @@ import { preferredModel, setCleanerVocals, useCleanerVocals } from "~/lib/separa
 import { usePlayerStore } from "~/lib/store";
 import { MAX_FILE_SIZE_MB, MAX_DURATION_MINUTES, ACCEPTED_FORMATS } from "~/lib/constants";
 import { COLLECTION_LINK, parseLink, UNSUPPORTED_LINK } from "~/lib/links";
+import { sharedTaskId } from "~/lib/task-id";
 
 interface UploadZoneProps {
   onFileSelected: (file: File) => void;
   onLinkSubmitted: (url: string) => void;
+  onOpenTrack: (taskId: string) => void;
 }
 
-export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps) {
+export function UploadZone({ onFileSelected, onLinkSubmitted, onOpenTrack }: UploadZoneProps) {
   const status = usePlayerStore((s) => s.status);
   const [isDragOver, setIsDragOver] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  const sharedId = link && sharedTaskId(link, window.location.origin);
   // A song waits here until Split is pressed: one chosen file, or the link.
   const [file, setFile] = useState<File | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,6 +59,11 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
     const url = link.trim();
     if (!url) return;
     setError(null);
+    if (sharedId) {
+      setLink("");
+      onOpenTrack(sharedId);
+      return;
+    }
     const parsed = parseLink(url);
     if (!parsed || parsed.kind === "collection") {
       setError(parsed ? COLLECTION_LINK : UNSUPPORTED_LINK);
@@ -63,7 +71,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
     }
     setLink("");
     onLinkSubmitted(url);
-  }, [file, link, onFileSelected, onLinkSubmitted]);
+  }, [file, link, sharedId, onFileSelected, onLinkSubmitted, onOpenTrack]);
 
   const stageFile = useCallback(async (chosen: File) => {
     cancelUpload(picked.current);
@@ -185,7 +193,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable]")) return;
       const text = e.clipboardData?.getData("text/plain").trim() ?? "";
-      if (!parseLink(text)) return;
+      if (!parseLink(text) && !sharedTaskId(text, window.location.origin)) return;
       e.preventDefault();
       stageLink(text);
     };
@@ -293,7 +301,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
                 value={link}
                 onChange={(e) => stageLink(e.target.value)}
                 placeholder={isDragOver ? "Drop to choose it" : "Paste a link"}
-                aria-label="Song link from YouTube, SoundCloud, Spotify or Apple Music"
+                aria-label="Song link from YouTube, SoundCloud, Spotify, Apple Music or Stem Player"
                 aria-describedby={error ? errorId : undefined}
                 className="min-w-0 flex-1 bg-transparent py-3 pr-4 pl-3.5 text-body text-ink placeholder:text-ink-muted"
               />
@@ -307,33 +315,33 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
           disabled={!file && !link.trim()}
           className="btn-primary shrink-0 cursor-pointer justify-center border border-transparent px-6 disabled:cursor-not-allowed disabled:border-line-strong disabled:bg-transparent disabled:text-ink-muted"
         >
-          Split
+          {sharedId ? "Open" : "Split"}
         </button>
       </div>
 
-      {/* The hint, then the mode, under the field: centred on phones, from
-          its start on wide screens, as the field's text is. */}
-      <div className="flex flex-col items-center gap-2 px-4 lg:items-start">
+      <div className="flex flex-col items-start gap-2 px-4 text-left">
         {/* An error takes the hint's place, right under what it's about.
             Each link error names the sites itself, so the hint isn't missed. */}
         {error ? (
-          <p
-            id={errorId}
-            role="alert"
-            className="text-center text-caption text-balance text-magenta-ink lg:text-left"
-          >
+          <p id={errorId} role="alert" className="text-caption text-balance text-magenta-ink">
             {error}
           </p>
+        ) : sharedId ? (
+          <p className="text-caption text-ink-muted">Open the shared song and its stems.</p>
+        ) : file ? (
+          <p className="text-caption text-ink-muted">
+            Up to {MAX_FILE_SIZE_MB} MB and {MAX_DURATION_MINUTES} minutes.
+          </p>
         ) : (
-          <p aria-hidden="true" className="text-center text-caption text-ink-muted lg:text-left">
-            <span translate="no" className="whitespace-nowrap">
-              YouTube, SoundCloud, Spotify or Apple Music,
-            </span>{" "}
+          <p aria-hidden="true" className="text-caption text-ink-muted">
+            <span translate="no">YouTube, SoundCloud, Spotify or Apple Music,</span>{" "}
             <span className="whitespace-nowrap">up to {MAX_DURATION_MINUTES} minutes.</span>
           </p>
         )}
         {/* Read at Split, so ticking it after picking a song still counts. */}
-        <label className="touch-target flex shrink-0 cursor-pointer items-center gap-2 text-caption text-ink-muted transition-colors hover:text-ink">
+        <label
+          className={`touch-target shrink-0 cursor-pointer items-center gap-2 text-caption text-ink-muted transition-colors hover:text-ink ${sharedId ? "hidden" : "flex"}`}
+        >
           <input
             type="checkbox"
             checked={cleaner}
@@ -344,7 +352,7 @@ export function UploadZone({ onFileSelected, onLinkSubmitted }: UploadZoneProps)
           Cleaner vocals (slower)
         </label>
         {/* Outside the label, which would read it as part of the name. */}
-        <span id={cleanerHintId} className="sr-only">
+        <span id={cleanerHintId} className="sr-only" hidden={Boolean(sharedId)}>
           Uses a slower model to separate all four stems. Vocals usually sound clearer.
         </span>
       </div>

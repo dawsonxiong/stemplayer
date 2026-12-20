@@ -233,11 +233,16 @@ describe("upload safeguards", () => {
     expect(res.status).toBe(409);
     expect(modalCalls().filter((c) => c.url === env.MODAL_ENDPOINT)).toHaveLength(0);
   });
-  it("serves cached YouTube links even when metadata is unavailable", async () => {
-    const taskId = await uploaded({ status: "ready", stems: { drums: "stems/test/drums.mp3" } });
+  it("serves a cached YouTube song and title without a provider lookup", async () => {
+    const title = "Test artist – Test song";
+    const taskId = await uploaded({
+      status: "ready",
+      title,
+      stems: { drums: "stems/test/drums.mp3" },
+    });
     await env.JOBS.put("link:htdemucs-mp3-192:youtube:dQw4w9WgXcQ", taskId);
     const response = await link(post("/api/link", { url: "https://youtu.be/dQw4w9WgXcQ" }));
-    expect(await response.json()).toEqual({ taskId, cached: true });
+    expect(await response.json()).toEqual({ taskId, cached: true, title });
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toContain("r2.test");
   });

@@ -72,9 +72,10 @@ export function EffectsPanel({ audioEngine }: EffectsPanelProps) {
       </button>
 
       {effectsMode && (
-        <div id={panelId} className="flex flex-col gap-3 pt-2">
+        <div id={panelId} className="@container flex flex-col gap-3 pt-2">
           <Segmented
             label="Effect"
+            className="@max-2xs:grid @max-2xs:grid-cols-3 @max-2xs:gap-y-3 @max-2xs:rounded-row"
             options={FX_NAMES}
             value={fxTarget}
             format={(fxName) => FX_LABELS[fxName]}

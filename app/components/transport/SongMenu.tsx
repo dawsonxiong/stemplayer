@@ -37,7 +37,7 @@ export function SongMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
   const changed = usePlayerStore(hasChanges);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -61,17 +61,18 @@ export function SongMenu({
   }, [open]);
 
   useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1500);
+    if (!copyStatus) return;
+    const t = setTimeout(() => setCopyStatus(null), copyStatus === "copied" ? 1500 : 5000);
     return () => clearTimeout(t);
-  }, [copied]);
+  }, [copyStatus]);
 
   const close = (refocus = true) => {
     setOpen(false);
     if (refocus) button.current?.focus();
   };
   const select = (fn: () => void) => () => {
-    close(false);
+    // Give the dialog a persistent element to return focus to.
+    close();
     fn();
   };
 
@@ -92,15 +93,24 @@ export function SongMenu({
     else if (e.key === "Tab") close(false);
   };
 
-  const copyLink = () => {
-    void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true));
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("failed");
+    }
   };
 
   const exporting = exporter.busy !== null;
   const groups: Item[][] = [
     [
       { label: "Rename", onSelect: onRename },
-      { label: copied ? "Link copied" : "Copy link", onSelect: copyLink, keepOpen: true },
+      {
+        label: copyStatus === "copied" ? "Link copied" : "Copy link",
+        onSelect: copyLink,
+        keepOpen: true,
+      },
     ],
     (["mix", "loop", "stems"] as const).map((kind) => ({
       label: `Export ${kind}`,
@@ -167,6 +177,11 @@ export function SongMenu({
                   className={`rounded-row px-3 py-2 text-left text-body text-ink outline-none hover:bg-raised focus-visible:bg-raised disabled:cursor-not-allowed disabled:text-ink-muted disabled:hover:bg-transparent ${item.fineOnly ? "hidden pointer-fine:block" : ""}`}
                 >
                   {item.label}
+                  {item.keepOpen && copyStatus === "failed" && (
+                    <span role="alert" className="block text-caption text-magenta-ink">
+                      Couldn’t copy. Copy the URL from your address bar.
+                    </span>
+                  )}
                 </button>
               ))}
             </Group>

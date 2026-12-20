@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { preload } from "react-dom";
 import { Device } from "~/components/device/Device";
 import { ColorPicker } from "~/components/device/ColorPicker";
@@ -45,7 +45,7 @@ import {
 } from "~/lib/api";
 
 // Said in the product's voice: what happened, then what to do.
-const EXPIRED_ERROR = "That song is no longer available. Drop it again to split it.";
+const EXPIRED_ERROR = "That song is no longer available. Try a different link or audio file.";
 const OPEN_ERROR = "That song didn’t load. Check your connection.";
 
 // A "Try again" button follows these, so they say what happened, not what
@@ -112,6 +112,25 @@ export function Home() {
 
   const exporter = useSongExport(audioEngine);
   const [renaming, setRenaming] = useState(false);
+  const heading = useRef<HTMLDivElement>(null);
+  const device = useRef<HTMLDivElement>(null);
+  const loadingPositions = useRef<{ el: HTMLElement; top: number }[]>([]);
+
+  // Start at the centered loading positions before the first ready frame.
+  // Only move the title and device, leaving the dock fixed.
+  useLayoutEffect(() => {
+    const positions = loadingPositions.current;
+    loadingPositions.current = [];
+    if (status !== "ready") return;
+    for (const { el, top } of positions) {
+      const dy = top - el.getBoundingClientRect().top;
+      if (dy)
+        el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], {
+          duration: 220,
+          easing: "ease-out",
+        });
+    }
+  }, [status]);
 
   useKeyboardShortcuts(audioEngine);
   useSongAnalysis(audioEngine);
@@ -252,13 +271,16 @@ export function Home() {
             if (requested && stage === "lookup") warming();
           });
           const ticket = await requestLinkTask(input.url, model);
+          if (!current()) return;
           taskId = ticket.taskId;
           store.setTaskId(taskId);
-          if (!("cached" in ticket)) {
+          if ("cached" in ticket) {
+            reused = true;
+            const title = findTrack(taskId)?.title || ticket.title;
+            if (title) store.setTrackTitle(title);
+          } else {
             if (ticket.title) store.setTrackTitle(ticket.title);
             finished = await separate(taskId);
-          } else {
-            reused = true;
           }
         }
 
@@ -307,11 +329,14 @@ export function Home() {
           createdAt,
           matchedVideo: video,
         } = finished?.load ?? (await fetchStemUrls(taskId));
-        // A file keeps the name it was dropped with, even on a cache hit from
-        // someone else's upload. A link's title is the same for everyone.
-        if (source !== "file") store.setTrackTitle(title);
+        if (!current()) return;
+        // Keep a file's own name and any local rename of a cached link.
+        if (source !== "file" && !(reused && usePlayerStore.getState().trackTitle)) {
+          store.setTrackTitle(title);
+        }
         store.setMatchedVideo(video);
         await audioEngine?.load(stems, gains);
+        if (!current()) return;
         // Known once the stems load; otherwise it only updates during playback.
         store.setDuration(audioEngine?.duration ?? 0);
         // A cached song keeps its original date.
@@ -355,30 +380,39 @@ export function Home() {
 
   /** Loads a song that was split before, from a link, a reload or history. */
   const openTrack = useCallback(
-    async (taskId: string, knownTitle?: string) => {
+    async (taskId: string) => {
       if (!audioEngine) return;
-      retry.current = () => void openTrack(taskId, knownTitle);
-      run.current++;
+      retry.current = () => void openTrack(taskId);
+      const thisRun = ++run.current;
       const store = usePlayerStore.getState();
       store.reset();
       store.setTaskId(taskId);
-      // No stage: it's one quick load, not the upload's multi-step run, so the
-      // title and a "Loading" line stand in for the steps.
+      // Show this browser's name immediately, including any local rename.
+      const knownTitle = findTrack(taskId)?.title;
       if (knownTitle) store.setTrackTitle(knownTitle);
       store.setStatus("processing");
       setTrackParam(taskId);
 
       try {
         const { stems, gains, title, createdAt, matchedVideo: video } = await fetchStemUrls(taskId);
+        if (thisRun !== run.current) return;
+        // A new listener gets the song's name with the URLs, before any audio.
+        if (!knownTitle) store.setTrackTitle(title);
         await audioEngine.load(stems, gains);
+        if (thisRun !== run.current) return;
         store.setDuration(audioEngine.duration);
-        store.setTrackTitle(knownTitle ?? title);
         store.setMatchedVideo(video);
         store.setTrackDate(createdAt);
         remember(taskId);
+        if (matchMedia("(width < 64rem) and (prefers-reduced-motion: no-preference)").matches) {
+          loadingPositions.current = [heading.current, device.current]
+            .filter((el) => el !== null)
+            .map((el) => ({ el, top: el.getBoundingClientRect().top }));
+        }
         // No autoplay: the browser wants a gesture before audio starts.
         store.setStatus("ready");
       } catch (err) {
+        if (thisRun !== run.current) return;
         console.error("Failed to open the song", err);
         // Only a missing task is gone for good; a dropped connection isn't.
         const expired = err instanceof TrackNotFoundError;
@@ -396,9 +430,7 @@ export function Home() {
   useEffect(() => {
     const taskId = new URLSearchParams(window.location.search).get("t");
     if (!taskId || usePlayerStore.getState().status !== "idle") return;
-    // A cached song's task can come from someone else's upload, so prefer the
-    // title this browser gave it over the name stored with the task.
-    void openTrack(taskId, findTrack(taskId)?.title);
+    void openTrack(taskId);
   }, [openTrack]);
 
   // The first song's request goes through a server that sleeps when idle.
@@ -426,6 +458,7 @@ export function Home() {
   // Reopening a split song is one quick load with no steps to show.
   const reopening = busy && !uploadStage;
   const hasTrack = Boolean(trackTitle) && status !== "idle";
+  const showHeading = hasTrack || reopening;
   // Stored as "Artist – Title"; the artist gets its own quieter line.
   const { artist, title: songTitle } = splitArtist(trackTitle);
 
@@ -468,7 +501,7 @@ export function Home() {
           />
         </div>
       )}
-      {status === "ready" ? (
+      {status === "ready" && (
         <>
           <p className="text-caption text-ink-muted tabular-nums">
             {trackDetails(duration, trackDate)}
@@ -495,10 +528,6 @@ export function Home() {
           )}
           <ExportStatus exporter={exporter} />
         </>
-      ) : (
-        // An upload's steps say what's happening; a reopened song has
-        // none, so it gets the device's loading mark instead.
-        reopening && <LoadingStems className="mt-2.5" />
       )}
     </div>
   );
@@ -507,7 +536,7 @@ export function Home() {
   // <main> clips that so it never adds a scrollbar.
   return (
     <main
-      className={`relative z-10 flex min-h-screen flex-col overflow-clip items-center px-4 pt-5 sm:pt-6 lg:px-10 lg:pt-8 ${status === "ready" ? "transport-dock-space lg:pb-12" : "pb-8 sm:pb-12"}`}
+      className={`relative z-10 flex flex-col overflow-clip items-center px-4 pt-5 sm:pt-6 lg:px-10 lg:pt-8 ${reopening ? "min-h-dvh" : "min-h-screen"} ${status === "ready" ? "transport-dock-space lg:pb-12" : "pb-8 sm:pb-12"}`}
     >
       {/* Past the device's sliders and swatches, straight to the song and
           its controls. Shown only while focused. */}
@@ -521,7 +550,10 @@ export function Home() {
           below is what heads the page; full size on wide screens. */}
       <header className="flex w-full max-w-6xl justify-start">
         {/* The product’s own logotype, set tight in two lowercase lines. */}
-        <h1 translate="no" className="font-display text-wordmark-compact text-ink lg:text-wordmark">
+        <h1
+          translate="no"
+          className="relative z-10 font-display text-wordmark-compact text-ink lg:text-wordmark"
+        >
           {/* Back to the start. A plain click puts the song away in place, as
               "Load another song" does; a modified one opens a new tab. */}
           <a
@@ -555,17 +587,24 @@ export function Home() {
           both start at the top. The grid is only as tall as its content and
           centred by its margins. */}
       <div
-        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16`}
+        className={`flex w-full flex-1 flex-col items-center lg:my-auto lg:grid lg:max-w-6xl lg:flex-none lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-rows-[1fr_auto_auto_1fr] lg:items-start lg:gap-x-16 ${reopening ? "max-lg:justify-center" : ""}`}
       >
-        {trackHeading && (
-          <div className="relative z-20 mt-10 w-full max-w-sm lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none">
+        {showHeading && (
+          // Leave room above the dots for one title and artist while a shared
+          // link's name is on its way. Longer titles can still wrap.
+          <div
+            ref={heading}
+            className={`relative z-20 mt-10 w-full max-w-sm short-screen:mt-4 lg:col-start-2 lg:row-start-2 lg:mt-0 lg:mb-5 lg:max-w-none ${reopening ? "flex min-h-22 flex-col justify-end gap-4 lg:gap-1.5" : ""}`}
+          >
             {trackHeading}
+            {reopening && <LoadingStems />}
           </div>
         )}
-        {/* The device's box starts at the device, so it needs its own air
-            below the wordmark when stacked. */}
+        {/* While reopening, reserve the desktop sliders and swatches below
+            the device and the mixer rows below the title. */}
         <div
-          className={`flex w-full flex-col items-center lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:mt-0 ${trackHeading ? "mt-4" : "mt-12"}`}
+          ref={device}
+          className={`flex w-full flex-col items-center lg:col-start-1 lg:row-span-4 lg:row-start-1 lg:mt-0 ${showHeading ? "mt-4" : "mt-12"} ${reopening ? "lg:pb-47.5" : ""}`}
         >
           <Device audioEngine={audioEngine} />
           {/* Under the device it recolours, out of the way while the steps show. */}
@@ -580,18 +619,15 @@ export function Home() {
             The bottom margin matches the colour picker under the device (mt-8
             plus its 20px row), so it doesn't pull the column's centre below
             the device's. */}
-        {/* Left-aligned at every width, so the title, lists and form share
-            one edge. */}
+        {/* Keep space for all five mixer rows while the song opens and its
+            section and beat analysis arrives. */}
         <div
           id="controls"
           tabIndex={-1}
-          className={`relative z-10 mt-8 flex w-full max-w-sm flex-col gap-5 outline-none lg:col-start-2 lg:mt-0 lg:max-w-none lg:row-start-3 ${busy ? "" : "lg:mb-13"}`}
+          className={`relative z-10 mt-8 flex w-full max-w-sm flex-col gap-5 outline-none lg:col-start-2 lg:mt-0 lg:max-w-none lg:row-start-3 ${reopening || status === "ready" ? "lg:min-h-82 lg:mb-13" : busy ? "" : "lg:mb-13"}`}
         >
           {/* With a song, its title heads the column from the grid above. */}
-          {hasTrack ? null : reopening ? (
-            // A song opened from its link: no title until the stems arrive.
-            <LoadingStems />
-          ) : busy ? (
+          {showHeading ? null : busy ? (
             <p className="text-center text-body text-ink-muted lg:text-left">Loading your song…</p>
           ) : (
             <h2 className="text-center font-display text-display text-balance text-ink lg:text-left">
@@ -615,7 +651,10 @@ export function Home() {
 
           {status === "ready" && finishing && (
             <p role="status" className="flex items-center gap-2 text-caption text-ink-muted">
-              <span aria-hidden="true" className="animate-pulse size-2 rounded-full bg-led-magenta" />
+              <span
+                aria-hidden="true"
+                className="animate-pulse size-2 rounded-full bg-led-magenta"
+              />
               Finishing separation…
             </p>
           )}
@@ -623,7 +662,7 @@ export function Home() {
           {/* Plain rows under the transport, lined up on the same label column
               as the effect sliders below. */}
           {status === "ready" && (
-            <div className="animate-enter flex w-full flex-col gap-3">
+            <div className="animate-enter @container flex w-full flex-col gap-3">
               <SectionControl audioEngine={audioEngine} />
               <LoopLength audioEngine={audioEngine} />
               <MasterVolume audioEngine={audioEngine} />
@@ -662,19 +701,19 @@ export function Home() {
             </div>
           )}
 
-          <UploadZone onFileSelected={handleFileSelected} onLinkSubmitted={handleLinkSubmitted} />
-          {status === "idle" && (
-            <HistoryList onOpen={(entry) => void openTrack(entry.taskId, entry.title)} />
-          )}
+          <UploadZone
+            onFileSelected={handleFileSelected}
+            onLinkSubmitted={handleLinkSubmitted}
+            onOpenTrack={openTrack}
+          />
+          {status === "idle" && <HistoryList onOpen={(entry) => void openTrack(entry.taskId)} />}
         </div>
       </div>
     </main>
   );
 }
 
-/** The song's name as a field, with the artist in it ("Artist – Title"), so
- *  both can be changed. Enter or leaving it saves; Escape keeps the old one.
- *  Swap turns a name that has them the wrong way round. */
+/** The artist and title share one field. Leaving the form saves the edit. */
 function RenameField({ title, onDone }: { title: string; onDone: (next: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const done = useRef(false);
@@ -684,6 +723,7 @@ function RenameField({ title, onDone }: { title: string; onDone: (next: string |
     done.current = true;
     onDone(next);
   };
+  const save = () => finish(input.current?.value.trim() || null);
 
   useEffect(() => {
     input.current?.focus();
@@ -695,7 +735,16 @@ function RenameField({ title, onDone }: { title: string; onDone: (next: string |
       className="w-full"
       onSubmit={(e) => {
         e.preventDefault();
-        finish(input.current?.value.trim() ?? null);
+        save();
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          finish(null);
+        }
       }}
     >
       <input
@@ -704,26 +753,16 @@ function RenameField({ title, onDone }: { title: string; onDone: (next: string |
         aria-label="Song name"
         maxLength={200}
         onChange={(e) => setSwappable(swapArtist(e.currentTarget.value) !== null)}
-        onBlur={(e) => {
-          // Into Swap is still renaming.
-          if (e.currentTarget.form?.contains(e.relatedTarget)) return;
-          finish(e.currentTarget.value.trim());
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            finish(null);
-          }
-        }}
         className="w-full rounded-row border border-line-strong bg-transparent px-2 py-1 text-center font-display text-headline text-ink outline-none focus:border-ink lg:-ml-2 lg:text-left lg:text-display"
       />
-      <div className="mt-1.5 flex items-center justify-center gap-3 text-caption text-ink-muted lg:justify-between">
-        <p>Enter to save, Esc to cancel.</p>
+      <div
+        className="mt-1.5 flex flex-wrap items-center justify-end gap-x-4 text-caption text-ink-muted"
+        // Keep focus in the field until a tap on Save, Cancel or Swap runs.
+        onPointerDown={(e) => e.preventDefault()}
+      >
         {swappable && (
           <button
             type="button"
-            // Keeps the field focused, so the click isn't a blur that saves.
-            onPointerDown={(e) => e.preventDefault()}
             onClick={() => {
               const field = input.current;
               const swapped = field && swapArtist(field.value);
@@ -734,24 +773,28 @@ function RenameField({ title, onDone }: { title: string; onDone: (next: string |
               field.setSelectionRange(0, 0);
               field.scrollLeft = 0;
             }}
-            className="text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink"
+            className="touch-target mr-auto text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink"
           >
             Swap artist and title
           </button>
         )}
+        <button type="button" onClick={() => finish(null)} className="touch-target hover:text-ink">
+          Cancel
+        </button>
+        <button type="submit" className="btn-primary px-4 py-1.5 pointer-coarse:min-h-11">
+          Save
+        </button>
       </div>
     </form>
   );
 }
 
 /** A reopened song's one quick load, in the device loader's LED dots. */
-function LoadingStems({ className = "" }: { className?: string }) {
+function LoadingStems() {
   return (
-    // Centred on phones, under the centred device and title; at the start of
-    // the controls column on wide screens.
     <p
       role="status"
-      className={`flex items-center justify-center gap-3 text-caption text-ink-muted lg:justify-start ${className}`}
+      className="flex items-center justify-center gap-3 text-caption text-ink-muted lg:justify-start"
     >
       <LedDots />
       Loading stems…

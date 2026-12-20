@@ -8,13 +8,14 @@
  *
  *  Stored beside the stems without a scheduled expiry. */
 import { env } from "cloudflare:workers";
+import { TASK_ID } from "./task-id";
 
 const key = (taskId: string) => `stems/${taskId}/job.json`;
 
 // Every task ID is a crypto.randomUUID(). The ID comes from the URL or the
 // request body, so anything else is junk: a '/' would reach outside the task's
 // folder, and the KV fallback would read a cache index or rate-limit key.
-export const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export { TASK_ID };
 
 /** Whether jobs may stream their stems to the browser as they encode: the
  *  LIVE_PLAYBACK var, "on" or "off". */

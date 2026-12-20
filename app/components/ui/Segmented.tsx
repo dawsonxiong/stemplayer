@@ -1,5 +1,6 @@
 interface SegmentedProps<T extends string | number> {
   label: string;
+  className?: string;
   options: readonly T[];
   /** Null for none of them. */
   value: T | null;
@@ -10,6 +11,7 @@ interface SegmentedProps<T extends string | number> {
 /** A row of mutually exclusive choices, such as the effect or the speed. */
 export function Segmented<T extends string | number>({
   label,
+  className = "",
   options,
   value,
   onChange,
@@ -19,7 +21,7 @@ export function Segmented<T extends string | number>({
     <div
       role="group"
       aria-label={label}
-      className="flex rounded-full border border-line bg-page p-0.5 text-caption"
+      className={`flex rounded-full border border-line bg-page p-0.5 text-caption ${className}`}
     >
       {options.map((option) => {
         const selected = option === value;
@@ -34,8 +36,8 @@ export function Segmented<T extends string | number>({
               // doesn't ring the button (Chrome shows focus after a key).
               if (e.detail > 0) e.currentTarget.blur();
             }}
-            // Keyboard focus is a fill, not the page's magenta ring.
-            className={`touch-target flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors focus-visible:bg-well focus-visible:outline-none ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
+            // Adjacent segments share an edge. Only extend the hit area vertically.
+            className={`touch-target flex-1 rounded-full px-1.5 py-1 tabular-nums transition-colors pointer-coarse:after:w-full ${selected ? "text-ink inset-ring inset-ring-ink" : "text-ink-muted hover:text-ink"}`}
           >
             {format(option)}
           </button>

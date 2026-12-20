@@ -1,5 +1,11 @@
 @import "tailwindcss" source(".");
 
+@custom-variant short-screen {
+  @media (width < 64rem) and (height < 50rem) {
+    @slot;
+  }
+}
+
 /* The design system. Tailwind's default colour, type and radius scales are
    switched off, so these tokens are the only values the utilities offer:
    `text-body`, `bg-raised`, `rounded-panel` and so on. Reach for one of them
@@ -136,7 +142,7 @@
       background-color: color-mix(in oklab, var(--color-ink), white 16%);
     }
   }
-  &:active {
+  &:active:not(:disabled) {
     scale: 0.98;
   }
 }
@@ -153,12 +159,16 @@
   transition-property: background-color, scale;
   transition-duration: 150ms;
   @media (hover: hover) {
-    &:hover {
+    &:hover:not(:disabled) {
       background-color: var(--color-raised);
     }
   }
-  &:active {
+  &:active:not(:disabled) {
     scale: 0.98;
+  }
+  &:disabled {
+    color: var(--color-ink-muted);
+    cursor: not-allowed;
   }
 }
 /* The transport buttons: play, loop, record. */
@@ -183,7 +193,7 @@
       background-color: var(--color-well);
     }
   }
-  &:active {
+  &:active:not(:disabled) {
     scale: 0.95;
   }
   &:disabled {
@@ -220,25 +230,53 @@
     }
   }
 }
+/* On narrow rows put Keep pitch under the label to leave room for the
+   key names between the two semitone buttons. */
+@utility key-row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  @container (width < 24rem) {
+    grid-template-columns: 4.5rem 1fr;
+    row-gap: 0.25rem;
+    > div {
+      grid-row: span 2;
+    }
+  }
+  @container (width < 18rem) {
+    > div {
+      grid-area: 2 / 1 / auto / -1;
+    }
+    > button {
+      justify-self: end;
+    }
+  }
+}
+
 /* Stacked (phones, narrow windows), the transport rides at the foot of the
    screen, so play and the scrubber are in reach wherever the page is
    scrolled. Beside the device on wide screens it stays in the column. */
 @utility transport-dock {
   @media (max-width: 63.999rem) {
     position: fixed;
-    right: 0.75rem;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    left: 0.75rem;
+    inset: auto 0 0;
     z-index: 30;
-    width: auto;
-    max-width: 24rem;
-    margin-inline: auto;
+    padding: 0.75rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+    background-color: var(--color-page);
+    border-top: 1px solid var(--color-line);
   }
 }
-/* Room under the page's last row for the docked transport. */
+/* Keep the last row and keyboard focus clear of the dock. */
+@media (max-width: 63.999rem) {
+  html:has(.transport-dock) {
+    --dock-space: calc(5.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--dock-space);
+  }
+}
 @utility transport-dock-space {
   @media (max-width: 63.999rem) {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    padding-bottom: var(--dock-space);
   }
 }
 /* Loop and record beside play: the same size, so the bar's buttons are one
@@ -276,6 +314,12 @@
    side) so the controls below aren't screens away. */
 :root {
   --scene-height: clamp(260px, min(max(340px, 45vw), 46svh), 480px);
+}
+/* Keep the four stem sliders above the transport on short phones. */
+@media (width < 64rem) and (height < 50rem) {
+  :root {
+    --scene-height: clamp(210px, 39svh, 340px);
+  }
 }
 @media (min-width: 64rem) {
   :root {
@@ -332,7 +376,8 @@ label,
   touch-action: manipulation;
 }
 
-:focus-visible {
+:focus-visible,
+label:has(> select:focus-visible) {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }

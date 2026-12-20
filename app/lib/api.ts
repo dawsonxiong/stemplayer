@@ -86,7 +86,7 @@ async function requestUploadUrl(
  *  is null when the site wouldn't say; the job fills it in later. */
 export type LinkTicket =
   | { taskId: string; title: string | null }
-  | { taskId: string; cached: true };
+  | { taskId: string; cached: true; title?: string | null };
 
 export async function requestLinkTask(url: string, model: SeparationModel = DEFAULT_MODEL) {
   const res = await fetch("/api/link", {

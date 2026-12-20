@@ -48,7 +48,7 @@ export function SectionControl({ audioEngine }: { audioEngine: AudioEngine | nul
           onClick={() => jumpSection(audioEngine, 1)}
           disabled={index >= sections.length - 1}
           aria-label="Next section"
-          title="Next section (;)"
+          title="Next section (K)"
         >
           ›
         </button>

@@ -6,7 +6,7 @@ const ROW = "grid grid-cols-[4.5rem_1fr_3.5rem] items-center gap-3";
 /** A labelled row whose control spans the control and readout columns. */
 export function ControlRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={ROW}>
+    <div className={`${ROW} @max-2xs:flex @max-2xs:flex-col @max-2xs:items-stretch @max-2xs:gap-1`}>
       <span className="text-caption text-ink-muted">{label}</span>
       <div className="col-span-2">{children}</div>
     </div>

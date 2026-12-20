@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { parseLink } from "./links";
+import { sharedTaskId } from "./task-id";
+
+describe("sharedTaskId", () => {
+  const origin = "https://stemplayer.test";
+  const id = "00000000-0000-4000-8000-000000000001";
+
+  it.each([
+    `https://example.org/?t=${id}`,
+    `${origin}/other?t=${id}`,
+    `${origin}/?t=../file`,
+    "hello",
+  ])("ignores %s", (text) => expect(sharedTaskId(text, origin)).toBeNull());
+});
 
 describe("parseLink", () => {
   it.each([

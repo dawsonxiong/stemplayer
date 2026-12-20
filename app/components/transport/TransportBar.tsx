@@ -16,15 +16,16 @@ export function TransportBar({ audioEngine }: TransportBarProps) {
   if (status !== "ready") return null;
 
   return (
-    <div className="animate-enter transport-dock flex items-center lg:w-full gap-2 rounded-panel border border-line bg-raised px-2 py-1.5">
-      <PlayPauseButton audioEngine={audioEngine} />
-      <Scrubber audioEngine={audioEngine} />
-      <TimeDisplay />
-      {/* Side by side with no gap: two small icons, not two wide stops.
-          Their touch areas overlap a little; each still gets 28 px of its own. */}
-      <div className="flex shrink-0 items-center">
-        <LoopButton audioEngine={audioEngine} />
-        <RecordButton audioEngine={audioEngine} />
+    <div className="transport-dock">
+      <div className="animate-enter mx-auto flex max-w-sm items-center gap-2 rounded-panel border border-line bg-raised px-2 py-1.5 lg:max-w-none">
+        <PlayPauseButton audioEngine={audioEngine} />
+        <Scrubber audioEngine={audioEngine} />
+        <TimeDisplay />
+        {/* Each 28px button extends 8px on either side for touch. */}
+        <div className="flex shrink-0 items-center pointer-coarse:gap-4">
+          <LoopButton audioEngine={audioEngine} />
+          <RecordButton audioEngine={audioEngine} />
+        </div>
       </div>
     </div>
   );
