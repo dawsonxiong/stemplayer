@@ -43,9 +43,8 @@ export async function fetchAnalysis(taskId: string, signal: AbortSignal): Promis
   return null;
 }
 
-/** A newer analysis of a song analysed before the current version (one
- *  from before sections), or null if none comes. The old one keeps playing
- *  meanwhile; the new one replaces it in R2 when it's written. */
+/** Return the upgraded analysis or null if it doesn't arrive. The player
+ *  keeps using the older file until the new one replaces it in R2. */
 export async function upgradeAnalysis(
   taskId: string,
   signal: AbortSignal,

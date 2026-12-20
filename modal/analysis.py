@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import base64
 import math
+from functools import lru_cache
+from pathlib import Path
 from typing import Callable
 
 import numpy as np
 
-VERSION = 2
+VERSION = 6
 BEATS_PER_BAR = 4
 
 # Beats and downbeats in seconds, from a [samples, channels] mix.
@@ -363,12 +365,11 @@ def loudness(mix: np.ndarray, samplerate: int) -> dict | None:
 
 
 # ---- sections --------------------------------------------------------------
-# Cut on bar lines where what's playing changes, then named by how loud
-# and full each part is and which parts repeat. No model:
-# per-bar features from the stems, and dynamic programming over them
-# (docs/research/other-platforms.md §6). Measured on the Harmonix Set's
-# annotations: docs/research/sections-set.md, scripts/sections-eval.py.
+# Score changes in the stems and in which other bars they repeat, then find
+# a sequence of cuts on whole phrases. See docs/research/sections-set.md
+# and scripts/sections-eval.py for the comparison with human annotations.
 
+# The original detector, still used for short songs and incomplete stems.
 # What each cut costs, in squared units of change (below): a section has to
 # differ from its neighbours by more than this to be its own.
 SECTION_CUT_COST = 8.0
@@ -433,6 +434,23 @@ def _db(power: np.ndarray) -> np.ndarray:
 
 def _floored(db: np.ndarray) -> np.ndarray:
     return np.maximum(db, db.max() - FEATURE_FLOOR_DB) if db.size else db
+
+
+def vocal_spectrum(mono: np.ndarray, samplerate: int, edges: np.ndarray) -> np.ndarray:
+    """Vocal amplitude by semitone in each quarter of a bar. Keep octave
+    and beat order so two lines over the same chords can sound different."""
+    n = len(edges) - 1
+    size = 8192
+    freqs = np.fft.rfftfreq(size, 1 / samplerate)
+    use = (freqs >= 80) & (freqs <= 2000)
+    pitch = np.round(12 * np.log2(freqs[use] / 440)).astype(int)
+    bands = (pitch[:, None] == np.unique(pitch)[None, :]).astype(np.float32)
+    values, centres = _frames(mono, size, 2048, lambda power: power[:, use] @ bands)
+    if not len(values):
+        return np.zeros((n, 4, bands.shape[1]), np.float32)
+    index = np.interp(centres / samplerate, edges, np.arange(n + 1) * 4).astype(int)
+    pooled = _per_bar(values, np.clip(index, 0, 4 * n - 1), 4 * n)
+    return np.sqrt(pooled).reshape(n, 4, -1).astype(np.float32)
 
 
 def bar_features(
@@ -515,6 +533,9 @@ def bar_features(
             fill = np.median(octaves[heard]) if np.any(heard) else 0.0
             columns.append(np.where(heard, octaves, fill)[:, None] / UNIT_OCTAVE)
 
+    if n >= 16 and {"vocals", "other", "bass", "drums"} <= mono.keys():
+        levels["melody"] = vocal_spectrum(mono["vocals"], samplerate, edges)
+
     return np.concatenate(columns, 1), levels
 
 
@@ -544,10 +565,11 @@ def _off_phrase(length: int) -> float:
     return 0.0
 
 
-def segment(features: np.ndarray) -> list[int]:
+def segment(features: np.ndarray, *, soft_limit_bars: int | None = None) -> list[int]:
     """Where to cut [bars, features] into sections: each section costs its
     bars' squared distance from its mean, plus SECTION_CUT_COST, plus the
-    off-phrase cost for its length. Returns bar indices from 0 to n."""
+    off-phrase cost for its length. Returns bar indices from 0 to n.
+    The optional length penalty is for the sections benchmark."""
     n = len(features)
     if n < 2 * MIN_SECTION_BARS:
         return [0, n]
@@ -565,6 +587,9 @@ def segment(features: np.ndarray) -> list[int]:
         spread = (s2[j] - s2[starts]) - ((s1[j] - s1[starts]) ** 2).sum(1) / length
         phrase = np.zeros(len(starts)) if j == n else np.array([_off_phrase(m) for m in length])
         total = best[starts] + spread + SECTION_CUT_COST + phrase
+        if soft_limit_bars is not None:
+            # At twice the limit, keeping the span costs one extra cut.
+            total += SECTION_CUT_COST * np.maximum(0, length / soft_limit_bars - 1) ** 2
         k = int(np.argmin(total))
         best[j], back[j] = total[k], starts[k]
     cuts = [n]
@@ -727,6 +752,286 @@ def chorus_sections(
     return loudest_tier(spans, level, open_, 1.5)
 
 
+def _context(values: np.ndarray, width: int) -> tuple[np.ndarray, np.ndarray]:
+    """Means over the bars immediately before and after each possible cut."""
+    n = len(values)
+    sums = np.cumsum(np.pad(values, ((width + 1, width), (0, 0)), mode="edge"), axis=0)
+    middle = sums[width : width + n]
+    return (middle - sums[:n]) / width, (sums[2 * width : 2 * width + n] - middle) / width
+
+
+def _standardize(columns: list[np.ndarray]) -> np.ndarray:
+    """Compare each cue to the rest of this song, limiting outliers."""
+    x = np.column_stack(columns)
+    return np.clip((x - x.mean(0)) / np.maximum(x.std(0), 1e-6), -3, 3)
+
+
+def _repeat_lags(levels: dict[str, np.ndarray]) -> np.ndarray:
+    """Each column follows a fixed distance to another part of the song.
+    A sustained high value means a phrase repeats there. A sudden drop
+    means the two passages diverge, even if neither changes in loudness."""
+    chroma = levels["chroma"]
+    distance = np.maximum(0, 1 - chroma @ chroma.T) / 0.04
+    for stem, scale in (("vocals", 6), ("mix", 5)):
+        db = levels[stem]
+        distance += ((db[:, None] - db[None, :]) / scale) ** 2
+    return _distant_lags(1 / (1 + distance))
+
+
+def _distant_lags(similarity: np.ndarray) -> np.ndarray:
+    """Index each pair of bars by the first bar and the signed lag."""
+    n = len(similarity)
+    bars = np.arange(n)
+    shift = bars[None, :] - bars[:, None]
+    # Ignore nearby bars in the same phrase. Keep positive and negative
+    # shifts separate so a repeat cannot wrap through the end of the song.
+    lags = np.zeros((n, 2 * n - 1))
+    lags[bars[:, None], shift + n - 1] = np.where(np.abs(shift) >= max(8, n // 7), similarity, 0)
+    return lags
+
+
+def _vocal_lags(melody: np.ndarray) -> np.ndarray:
+    """Compare the vocal spectra in order, discounting quiet bars so that
+    two instrumental breaks do not look like the same sung line."""
+    bars = melody.reshape(len(melody), -1).astype(float)
+    norm = np.linalg.norm(bars, axis=1, keepdims=True)
+    bars /= np.maximum(norm, max(1e-6, np.percentile(norm, 90) * 0.1))
+    # Squaring the cosine discounts weak matches between different lines.
+    return _distant_lags((bars @ bars.T) ** 2)
+
+
+def section_scores(
+    features: np.ndarray, levels: dict[str, np.ndarray], lags: np.ndarray | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Evidence for a cut before each bar and for that bar being in a chorus.
+    Coefficients estimated on the development songs, then rounded and tuned.
+    Neither score is a probability."""
+    n = len(features)
+    if lags is None:
+        lags = _repeat_lags(levels)
+    changes = []
+    for width in (1, 2):
+        before, after = _context(features, width)
+        # bar_features with four stems: levels, drum bands + flux, chroma, brightness.
+        for group in (slice(0, 4), slice(4, 8), slice(8, 20), slice(20, 21)):
+            changes.append(np.log1p(np.linalg.norm(after[:, group] - before[:, group], axis=1)))
+        left, right = _context(lags, width)
+        changes.append(np.max(np.abs(left - right), axis=1))
+    contrast = np.linalg.norm(after - before, axis=1)
+    left, right = _context(lags, 4)
+    changes.append(np.max(np.abs(left - right), axis=1))
+    # Changes four or eight bars apart support the same phrase alignment.
+    strength = _standardize(changes).mean(1)
+    bars = np.arange(n)
+    gap = np.abs(bars[:, None] - bars[None, :])
+    for period in (4, 8):
+        aligned = (gap > 0) & (gap <= 32) & (gap % period == 0)
+        changes.append((aligned @ strength) / np.maximum(aligned.sum(1), 1))
+    boundary = _standardize(changes) @ np.array([
+        0.25, 0.25, 0, 0.15, 0.30,  # adjacent bars
+        0.20, -0.10, 0.50, 0.10, 0.20,  # pairs of bars
+        0.20, 0.20, 0.50,  # longer repeats and phrase alignment
+    ])
+    # The phrase prior alone shouldn't split a steady verse.
+    boundary[contrast < 0.3] = -np.inf
+
+    # A strong second match favours a phrase heard at least three times.
+    # Discount matches common to the whole song (a single backing loop).
+    context = (left + right) / 2
+    top = np.partition(context, -2, axis=1)[:, -2:]
+    cues = []
+    for stem in ("vocals", "other", "bass"):
+        db = levels[stem]
+        cues.append(np.maximum(db, np.percentile(db, 90) - 15))
+    cues.extend([bars / n, top[:, 1], top[:, 0], context.mean(1)])
+    chorus = _standardize(cues) @ np.array([0.30, 0.30, 0.10, 0.30, 0.65, 0.85, -0.35])
+    return boundary, chorus
+
+
+def section_weights_path(version: int) -> Path:
+    return Path(__file__).with_name(f"section-v{version}.npz")
+
+
+SECTION_ROLES = ("prechorus", "postchorus", "verse", "intro", "outro")
+
+
+@lru_cache(maxsize=3)
+def section_weights(version: int = VERSION) -> dict[str, np.ndarray]:
+    path = section_weights_path(version)
+    if not path.is_file():
+        path = Path("/models") / path.name
+    with np.load(path, allow_pickle=False) as data:
+        return dict(data)
+
+
+def _repeat_cues(lags: np.ndarray, width: int) -> list[np.ndarray]:
+    # Keep the direction of change. A repeat can begin or end here.
+    left, right = _context(lags, width)
+    top = np.partition(right, -2, axis=1)[:, -2:]
+    return [top[:, 1], top[:, 0], right.mean(1), (right - left).max(1), (left - right).max(1)]
+
+
+def _nearby_repeats(levels: dict[str, np.ndarray]) -> np.ndarray:
+    """Compare short motifs inside a phrase. The distant match scores
+    deliberately omit these lags, which can separate a hook from its tail."""
+    n = len(levels["chroma"])
+    voice = levels["melody"].reshape(n, -1)
+    voice = voice / np.maximum(np.linalg.norm(voice, axis=1, keepdims=True), 1e-6)
+    cues = []
+    for bars in (levels["chroma"], voice):
+        for gap in (1, 2, 4, 8):
+            similarity = np.sum(bars[gap:] * bars[:-gap], axis=1)
+            cues.extend([np.pad(similarity, (gap, 0)), np.pad(similarity, (0, gap))])
+    return _standardize(cues)
+
+
+def section_inputs(edges: np.ndarray, features: np.ndarray, levels: dict[str, np.ndarray], *, version: int = VERSION):
+    """The same cues per musical bar at training and inference time."""
+    n = len(features)
+    t = np.arange(n)
+    lags = _repeat_lags(levels)
+    boundary, chorus = section_scores(features, levels, lags)
+    cues = [np.clip(boundary, -3, 5), chorus]
+    for stem in ("vocals", "drums", "other", "bass", "mix"):
+        db = levels[stem]
+        cues.append(np.maximum(db, db.max() - 18))
+    cues.extend(features[:, [4, 5, 6, 7, 20]].T)  # Drum bands, flux and brightness.
+    for width in (1, 2, 4, 8):
+        before, after = _context(features, width)
+        for group in (slice(0, 4), slice(4, 8), slice(8, 20)):
+            cues.append(np.log1p(np.linalg.norm(after[:, group] - before[:, group], axis=1)))
+        cues.extend(_repeat_cues(lags, width))
+    bar_length = np.median(np.diff(edges))
+    x = np.column_stack([
+        _standardize(cues), t / n, np.exp(-t / 8), np.exp(-(n - t) / 8), np.full(n, bar_length - 2),
+    ])
+    if version >= 5:
+        vocal = _vocal_lags(levels["melody"])
+        extra = [cue for width in (1, 2, 4, 8) for cue in _repeat_cues(vocal, width)]
+        x = np.column_stack([x, _standardize(extra)])
+    if version >= 6:
+        x = np.column_stack([x, _nearby_repeats(levels)])
+    return x.astype(np.float32), boundary, chorus
+
+
+def section_logits(x: np.ndarray, weights: dict[str, np.ndarray]) -> np.ndarray:
+    """Run the temporal convolutions exported by scripts/train_sections.py.
+    Match the trailing zeros of a padded training batch at the song's end."""
+    widths = weights.get("widths", (3, 5, 1))  # v4 and v5 have fixed kernels
+    trailing = sum(width // 2 for width in widths)
+    total = np.zeros((len(x), weights[f"b{len(widths) - 1}"].shape[1]), np.float32)
+    for model in range(len(weights["b0"])):
+        hidden = np.pad(x, ((0, trailing), (0, 0)))
+        for layer, width in enumerate(widths):
+            if width > 1:
+                padding = width // 2
+                padded = np.pad(hidden, ((padding, padding), (0, 0)))
+                hidden = np.concatenate([padded[i : i + len(hidden)] for i in range(width)], axis=1)
+            hidden = hidden @ weights[f"w{layer}"][model] + weights[f"b{layer}"][model]
+            if width > 1:
+                np.maximum(hidden, 0, out=hidden)
+        total += hidden[:len(x)]
+    return total / len(weights["b0"])
+
+
+def learned_phrases(edges, features, levels, weights, version):
+    x, boundary, chorus = section_inputs(edges, features, levels, version=version)
+    cut, inside, start, end = section_logits(x, weights).T
+    if version >= 5:
+        # An entrance or an exit can justify a cut even if the backing
+        # track carries on. Use the stronger event, never count both.
+        cut += 0.2 * np.maximum(start, end)
+    # Keep the steady-passage veto and the four-bar minimum from v3.
+    cut[~np.isfinite(boundary)] = -np.inf
+    cuts = phrase_cuts(cut, cost=-0.45, prior=0.75)
+    # Reward a chorus that fits both endpoints as well as its contents.
+    score = 0.75 * inside + 0.25 * (chorus - 0.55)
+    for i, j in zip(cuts, cuts[1:]):
+        score[i:j] += 0.2 * (start[i] + (end[j] if j < len(end) else 0))
+    labels = phrase_labels(cuts, levels, score, threshold=-0.2)
+    if version >= 6:
+        roles = {k.removeprefix("role_"): v for k, v in weights.items() if k.startswith("role_")}
+        role_scores = section_logits(x, roles)[:, 4:]
+        labels = phrase_roles(cuts, labels, role_scores)
+    return cuts, labels
+
+
+def phrase_roles(cuts: list[int], labels: list[str], scores: np.ndarray) -> list[str]:
+    """A transition can occupy the outer phrase of a multi-phrase chorus.
+    Keep at least one chorus phrase, and never split a run in the middle."""
+    result = labels.copy()
+    for k, (i, j) in enumerate(zip(cuts, cuts[1:])):
+        pre, post, _, intro, outro = scores[i:j].mean(0)
+        choices = [(0.0, labels[k])]
+        chorus = labels[k] == "chorus"
+        if k == 0 and not chorus:
+            choices.append((intro, "intro"))
+        if k == len(labels) - 1 and not chorus:
+            choices.append((outro, "outro"))
+        # The scores are logits. Post-choruses are particularly easy to
+        # confuse with a verse, so require stronger evidence there.
+        follows = k + 1 < len(labels) and labels[k + 1] == "chorus"
+        if follows and (not chorus or k == 0 or labels[k - 1] != "chorus"):
+            choices.append((pre - 1.5, "prechorus"))
+        # Check the final label on the left. If it became a pre-chorus,
+        # this may be the last remaining phrase of the chorus.
+        if k > 0 and result[k - 1] == "chorus" and (not chorus or not follows):
+            choices.append((post - 1.75, "postchorus"))
+        result[k] = max(choices, key=lambda pair: pair[0])[1]
+    return result
+
+
+def phrase_cuts(boundary: np.ndarray, *, cost: float = 0.9, prior: float = 1.0) -> list[int]:
+    """Highest scoring sequence of cuts, allowing a pickup and a partial ending."""
+    n = len(boundary)
+    best = np.full(n + 1, -np.inf)
+    best[0] = 0
+    back = np.zeros(n + 1, dtype=int)
+    for end in range(MIN_SECTION_BARS, n + 1):
+        starts = np.arange(end - MIN_SECTION_BARS + 1)
+        length = end - starts
+        score = best[starts] - prior * np.maximum(0, length / 12 - 1) ** 2
+        if end < n:
+            penalty = np.where(length % 8 == 0, 0.0, np.where(length % 4 == 0, 0.6, 2.5))
+            penalty[0] *= 0.25
+            score += boundary[end] - cost - prior * penalty
+        start = int(np.argmax(score))
+        best[end], back[end] = score[start], start
+    cuts = [n]
+    while cuts[-1]:
+        cuts.append(int(back[cuts[-1]]))
+    return cuts[::-1]
+
+
+def phrase_labels(
+    cuts: list[int], levels: dict[str, np.ndarray], chorus: np.ndarray, *, threshold: float = 0.55,
+) -> list[str]:
+    """Prefer sung repeats. A quiet verse can follow the intro before the drums enter."""
+    typical = np.median(levels["mix"])
+    voice, drums = (np.percentile(levels[k], 90) for k in ("vocals", "drums"))
+    labels = []
+    for start, end in zip(cuts, cuts[1:]):
+        span = slice(start, end)
+        sung = voice <= typical - 25 or levels["vocals"][span].mean() >= voice - 15
+        no_drums = drums > typical - 25 and levels["drums"][span].mean() < drums - 18
+        delta = levels["mix"][span].mean() - typical
+        sparse = not sung or delta < -3 or no_drums
+        if sung and chorus[span].mean() + 0.15 * np.clip(delta, -3, 3) > threshold:
+            label = "chorus"
+        elif sparse and start == 0:
+            label = "intro"
+        elif sparse and end == len(chorus):
+            label = "outro"
+        elif not sung:
+            label = "instrumental"
+        elif delta < -3 and no_drums:
+            label = "break"
+        else:
+            label = "verse"
+        labels.append(label)
+    return labels
+
+
 def sections(stems: dict[str, np.ndarray], samplerate: int, bars: list[float], duration: float) -> list[dict]:
     """[{start, end, label, bars}] covering the song, cut on its bar lines.
     Silence before the music is "start" and after it "end"."""
@@ -734,13 +1039,40 @@ def sections(stems: dict[str, np.ndarray], samplerate: int, bars: list[float], d
     if len(edges) < 2 * MIN_SECTION_BARS + 1:
         return []
     features, levels = bar_features(stems, samplerate, edges)
+    return sections_from_bars(edges, features, levels)
+
+
+def sections_from_bars(
+    edges: np.ndarray, features: np.ndarray, levels: dict[str, np.ndarray], *, version: int = VERSION,
+    soft_limit_bars: int | None = None, weights: dict[str, np.ndarray] | None = None,
+) -> list[dict]:
+    """Run detectors on identical bar features, including for cross-validation."""
+    if len(features) < 2 * MIN_SECTION_BARS:
+        return []
     heard = np.nonzero(levels["mix"] > levels["mix"].max() - SILENT_DB)[0]
     if heard.size == 0:
         return []
     first, last = int(heard[0]), int(heard[-1]) + 1
     musical = slice(first, last)
-    cuts = segment(features[musical])
-    cuts, labels = merge_sections(cuts, label_sections(cuts, levels, musical))
+    # The repeat score needs a full set of stems and room for a repeat.
+    full = {"drums", "bass", "other", "vocals", "chroma"} <= levels.keys() and features.shape[1] == 21
+    if version >= 3 and last - first >= 16 and full:
+        music = {name: values[musical] for name, values in levels.items()}
+        if version >= 4:
+            if version >= 5 and "melody" not in music:
+                version = 4
+            cuts, labels = learned_phrases(
+                edges[first : last + 1], features[musical], music,
+                section_weights(version) if weights is None else weights, version,
+            )
+        else:
+            boundary, chorus = section_scores(features[musical], music)
+            cuts = phrase_cuts(boundary)
+            labels = phrase_labels(cuts, music, chorus)
+    else:
+        cuts = segment(features[musical], soft_limit_bars=soft_limit_bars)
+        labels = label_sections(cuts, levels, musical)
+    cuts, labels = merge_sections(cuts, labels)
     cuts = [c + first for c in cuts]
 
     out = []

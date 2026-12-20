@@ -31,7 +31,7 @@ export function useSongAnalysis(audioEngine: AudioEngine | null) {
     fetchAnalysis(taskId, controller.signal)
       .then((found) => {
         forThisSong(found);
-        // Analysed before sections: the beats play now, sections follow.
+        // Keep the existing grid and sections usable while the upgrade runs.
         if (found && found.version < ANALYSIS_VERSION) {
           return upgradeAnalysis(taskId, controller.signal).then(forThisSong);
         }

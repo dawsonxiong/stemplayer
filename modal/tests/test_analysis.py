@@ -315,6 +315,126 @@ def test_segment_cuts_where_features_change():
     assert analysis.segment(features) == [0, 8, 24, 32]
 
 
+def test_repeated_chorus_without_any_change_in_volume():
+    rng = np.random.default_rng(7)
+    hook = rng.uniform(size=(8, 12))
+    chroma = np.vstack([
+        rng.uniform(size=(16, 12)), hook, rng.uniform(size=(16, 12)), hook, rng.uniform(size=(8, 12)), hook,
+    ])
+    chroma /= np.linalg.norm(chroma, axis=1, keepdims=True)
+    levels = {k: np.full(64, -10.0) for k in ("vocals", "drums", "other", "bass", "mix")}
+    levels["chroma"] = chroma
+    features = np.zeros((64, 21))
+    features[:, 8:20] = chroma / analysis.UNIT_CHROMA
+    edges = np.arange(65) * BAR
+    found = analysis.sections_from_bars(edges, features, levels)
+    assert [(s["start"], s["end"]) for s in found if s["label"] == "chorus"] == [
+        (32, 48), (80, 96), (112, 128),
+    ]
+    assert all(s["bars"] >= analysis.MIN_SECTION_BARS for s in found)
+    assert all(a["end"] == b["start"] for a, b in zip(found, found[1:]))
+
+
+def test_phrase_prior_does_not_cut_constant_music():
+    levels = {k: np.full(64, -10.0) for k in ("vocals", "drums", "other", "bass", "mix")}
+    levels["chroma"] = np.eye(12)[np.zeros(64, int)]
+    sections = analysis.sections_from_bars(np.arange(65) * BAR, np.ones((64, 21)), levels)
+    assert sections == [{"start": 0, "end": 128, "label": "verse", "bars": 64}]
+
+
+def test_vocal_repeats_preserve_beat_order_and_discount_silence():
+    rate = 22050
+    t = np.arange(rate // 2) / rate
+    notes = [np.sin(2 * np.pi * hz * t) for hz in (220, 330, 440, 550)]
+    line = np.concatenate(notes)
+    mono = np.zeros(32 * len(line), np.float32)
+    mono[:4 * len(line)] = np.tile(line, 4)
+    mono[8 * len(line):9 * len(line)] = np.concatenate(notes[::-1])
+    mono[16 * len(line):17 * len(line)] = 0.5 * line
+    mono[24 * len(line):25 * len(line)] = 0.001 * line
+    vocal = analysis.vocal_spectrum(mono, rate, np.arange(33) * BAR)
+    lags = analysis._vocal_lags(vocal)
+    origin = len(vocal) - 1
+    assert lags[0, origin] == 0
+    assert lags[0, origin + 16] > 0.85
+    assert lags[0, origin + 8] < 0.3
+    assert lags[0, origin + 24] < 0.3
+    assert lags[16, origin - 16] == lags[0, origin + 16]
+
+
+def test_vocal_spectrum_is_finite_when_no_frame_fits():
+    vocal = analysis.vocal_spectrum(np.zeros(100), 44100, np.arange(21) / 100)
+    assert vocal.shape[:2] == (20, 4)
+    assert not vocal.any()
+    assert np.isfinite(analysis._vocal_lags(vocal)).all()
+
+
+def test_adjacent_roles_need_support_and_cannot_replace_a_chorus():
+    cuts = [0, 8, 16, 24, 32, 40, 48]
+    labels = ["verse", "verse", "chorus", "verse", "verse", "verse"]
+    scores = np.zeros((48, len(analysis.SECTION_ROLES)))
+    scores[:24, 0] = 3
+    scores[16:, 1] = 4
+    assert analysis.phrase_roles(cuts, labels, scores) == [
+        "verse", "prechorus", "chorus", "postchorus", "verse", "verse",
+    ]
+    assert analysis.phrase_roles(cuts, labels, scores * 0.1) == labels
+
+
+def test_nearby_motif_comparisons_do_not_wrap():
+    melody = np.eye(16)
+    melody[-1] = melody[0]
+    levels = {"chroma": melody, "melody": melody[:, None, :]}
+    cues = analysis._nearby_repeats(levels)
+    assert cues.shape == (16, 16)
+    assert not cues.any()
+    melody[4] = melody[0]
+    cues = analysis._nearby_repeats(levels)
+    assert cues[4, 4] > 0 and cues[0, 5] > 0
+    assert cues[0, 4] < 0 and cues[4, 5] < 0
+
+
+def test_transition_scores_can_trim_but_not_erase_or_divide_a_hook():
+    roles = np.zeros((32, len(analysis.SECTION_ROLES)))
+    roles[:, :2] = 3
+    assert analysis.phrase_roles([0, 8, 16, 24, 32], ["chorus"] * 4, roles) == [
+        "prechorus", "chorus", "chorus", "postchorus",
+    ]
+    assert analysis.phrase_roles([0, 8, 16], ["chorus"] * 2, roles) == ["prechorus", "chorus"]
+    assert analysis.phrase_roles([0, 8], ["chorus"], roles) == ["chorus"]
+
+
+@pytest.mark.parametrize(("version", "inputs", "prefix", "outputs"), [
+    (4, 48, "", 4), (5, 68, "", 4), (6, 84, "", 4), (6, 84, "role_", 9),
+])
+def test_section_model_matches_explicit_temporal_convolutions(version, inputs, prefix, outputs):
+    # Exercise the shipped file and the alignment of the first and last bars
+    # without installing the training stack in the test job.
+    x = np.random.default_rng(13).standard_normal((28, inputs)).astype(np.float32)
+    weights = {k.removeprefix(prefix): v for k, v in analysis.section_weights(version).items() if k.startswith(prefix)}
+    widths = (5, 9, 1) if version == 6 else (3, 5, 1)
+    expected = []
+    for model in range(2):
+        h = np.pad(x, ((0, sum(w // 2 for w in widths)), (0, 0)))
+        for layer, width in enumerate(widths):
+            w = weights[f"w{layer}"][model].reshape(width, h.shape[1], -1)
+            bias = weights[f"b{layer}"][model]
+            padded = np.pad(h, ((width // 2, width // 2), (0, 0)))
+            h = sum(padded[k:k + len(h)] @ w[k] for k in range(width)) + bias
+            if width > 1:
+                h = np.maximum(h, 0)
+        expected.append(h[:len(x)])
+    actual = analysis.section_logits(x, weights)
+    assert actual.shape == (28, outputs)
+    np.testing.assert_allclose(actual, np.mean(expected, axis=0), atol=1e-5)
+
+
+def test_short_and_partial_stems_keep_the_original_detector():
+    for n, width in [(12, 21), (64, 4)]:
+        levels = {k: np.full(n, -10.0) for k in ("vocals", "drums", "other", "bass", "mix")}
+        inputs = np.arange(n + 1) * BAR, np.ones((n, width)), levels
+        assert analysis.sections_from_bars(*inputs) == analysis.sections_from_bars(*inputs, version=2)
+
 
 def two_part_chroma():
     """Verse, chorus, verse, chorus, 8 bars each, every bar its own chord

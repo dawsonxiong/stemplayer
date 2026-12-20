@@ -2,8 +2,9 @@
  *  stems/<taskId>/analysis.json. Keep the two in step. Times are seconds of
  *  the separated audio, which is the worklet player's clock. */
 
-/** 2 added sections. A song analysed at 1 is analysed again when opened. */
-export const ANALYSIS_VERSION = 2;
+/** Version 6 separates the phrases around a chorus. Older analyses
+ * remain playable during the background upgrade. */
+export const ANALYSIS_VERSION = 6;
 /** modal/analysis.py's OVERVIEW_CURVE. */
 export const OVERVIEW_CURVE = 0.75;
 
@@ -27,7 +28,9 @@ export const SECTION_LABELS = [
   "start",
   "intro",
   "verse",
+  "prechorus",
   "chorus",
+  "postchorus",
   "break",
   "instrumental",
   "outro",

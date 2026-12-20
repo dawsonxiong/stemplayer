@@ -40,6 +40,21 @@ describe("sections", () => {
     expect(sectionName(playable, 4)).toBe("Chorus 2");
   });
 
+  it("numbers the phrases around a chorus independently", () => {
+    const phrases = [
+      S(0, 8, "prechorus"),
+      S(8, 24, "chorus"),
+      S(24, 32, "postchorus"),
+      S(32, 40, "prechorus"),
+    ];
+    expect(phrases.map((_, i) => sectionName(phrases, i))).toEqual([
+      "Pre-chorus 1",
+      "Chorus",
+      "Post-chorus",
+      "Pre-chorus 2",
+    ]);
+  });
+
   it("lands at the same point in the bar while playing", () => {
     // 1.5 beats into a bar (bars start at 1, 3, 5... s): lands 0.75 s in.
     expect(landingFor(BEATS, playable[2]!, 3.75, true, 4)).toBeCloseTo(25.75);

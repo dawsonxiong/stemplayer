@@ -74,8 +74,15 @@ _audio_image = (
     )
 )
 
-demucs_image = _audio_image.add_local_python_source("stemsep", "analysis")
-sub_image = (
+def with_analysis(image):
+    # Both the GPU job and the CPU backfill use the same small NumPy weights.
+    for name in ("section-v4.npz", "section-v6.npz"):
+        image = image.add_local_file(os.path.join(os.path.dirname(__file__), name), f"/models/{name}")
+    return image.add_local_python_source("stemsep", "analysis")
+
+
+demucs_image = with_analysis(_audio_image)
+sub_image = with_analysis(
     _audio_image.uv_pip_install(
         f"https://github.com/ArchiMickey/SubRoformer/archive/{SUB_CODE}.zip"
     )
@@ -83,7 +90,6 @@ sub_image = (
         f"python -c \"import urllib.request as u; u.urlretrieve('{SUB_URL}', '{SUB_PATH}')\"",
         f"echo '{SUB_SHA256}  {SUB_PATH}' | sha256sum -c -",
     )
-    .add_local_python_source("stemsep", "analysis")
 )
 
 # For fetch_link: just what downloading needs, so it starts quickly.
