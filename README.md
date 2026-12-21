@@ -8,36 +8,37 @@ Live at [stemplayer.dawsonxiong.workers.dev](https://stemplayer.dawsonxiong.work
 
 ## Features
 
-- Splits any song into vocals, drums, bass and everything else using Demucs, or with a Mel-Band RoFormer for cleaner vocals
-- Upload a file or paste a YouTube link
+- Split a song into vocals, drums, bass and other with HTDemucs or opt into Cleaner vocals with SubRoformer
+- Upload a file or paste a YouTube, SoundCloud, Spotify or Apple Music link
+- Use Copy link to share a split. Paste the link back into the same player to open the stems directly.
 - Drag along the LED grooves to turn each stem up or down while it plays
-- Echo, reverb and filter effects, plus a speed control
-- Record your mix
+- Jump between sections, loop a phrase or a beat count, and adjust pitch and speed
+- Apply filter, echo, gate, crush, pump and reverb per stem
+- Record a mix or export a mix, loop or individual stems
 - Keyboard shortcuts and three colourways
 
 ## How it works
 
-The browser uploads the song straight to Cloudflare R2 with a presigned URL. A Worker then starts a Modal job, which separates the song on a GPU and sends the four stems back to a webhook. Job status is kept in R2 next to the stems, and the page polls it until they're ready. After that, playback and mixing happen client-side with the Web Audio API.
+The browser uploads files directly to Cloudflare R2. A Worker starts a Modal job for a new split. During separation, the browser can play the four stems through a live relay. Modal uploads the finished MP3s to R2 and reports their keys and gains by webhook. The Web Audio player continues from the files. A shared song opens the existing files and shows the title and artist as soon as they are available.
 
-Separation runs through [stemsep](https://github.com/dawsonxiong/stemsep), a faster runner for Demucs's `htdemucs` model. It uses the same model and weights at about a third of the GPU time: a 4-minute song takes 7.9 s on an A10, down from 18.4 s. With **Cleaner vocals** ticked, the vocals come from Kimberley Jensen's Mel-Band RoFormer instead, and Demucs separates the rest from the song without them. Those vocals score 3.6 dB SDR higher, for about 4 s more a song.
+[Stemsep](https://github.com/dawsonxiong/stemsep) runs HTDemucs on an A10 by default. **Cleaner vocals** uses a separate H100 pool and a filtered four-stem SubRoformer. In [staging tests](https://github.com/dawsonxiong/stemsep/blob/main/results/sixth/README.md), both modes reached first sound in about two seconds on warm Chromium runs with an uploaded four-minute MP3. Median time to all four files was 5.7 s for the default and 8.6 s for Cleaner vocals.
+
+[Section analysis v6](docs/research/sections-set.md) provides the navigation points and labels. Older songs keep their previous grid and sections during a background upgrade.
 
 ## Stack
 
-vinext (Next.js App Router on Vite), Cloudflare Workers, R2, Workers KV, Modal, Mel-Band RoFormer, Demucs, Three.js, React Three Fiber, Web Audio, Zustand, Tailwind v4.
+vinext (Next.js App Router on Vite), Cloudflare Workers, Durable Objects, R2, Workers KV, Modal, SubRoformer, Demucs, Three.js, React Three Fiber, Web Audio, Zustand, Tailwind v4.
 
 ## Running locally
 
-You'll need Node 22, pnpm, a Cloudflare account with the R2 bucket and KV namespace from `wrangler.jsonc`, and a Modal account.
+For local UI work, use Node 22 and pnpm.
 
 ```sh
 pnpm install
-cp .dev.vars.example .dev.vars
-pnpm dev
+pnpm dev:ui
 ```
 
-Put your R2 keys and a webhook secret in `.dev.vars`. In production those are Worker secrets (`wrangler secret put`). The Modal job reads its R2 credentials from a Modal secret called `r2-creds`.
-
-Modal can't reach localhost when it's done, so to actually split a song locally you need a tunnel, or you can test against the deployed Worker.
+For real splits, `pnpm dev` reads the 1Password references in `.env.op` and opens a webhook tunnel. Use `pnpm dev:staging` for the staging Modal app. See [project setup](AGENTS.md) for bindings, secrets and test commands.
 
 To deploy:
 

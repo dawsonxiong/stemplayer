@@ -1,8 +1,8 @@
 # Making Stem Player fast
 
-October 2026. A split used to take about a minute from pressing Split to hearing the stems. It now takes 6–9 s, and with live playback the song starts in about 1.5 s. The work covered [stemplayer](https://github.com/dawsonxiong/stemplayer), the app, and [stemsep](https://github.com/dawsonxiong/stemsep), the faster Demucs runner it uses.
+In October 2026, [Stemplayer](https://github.com/dawsonxiong/stemplayer) cut the wait for a split from about a minute to 6–9 s. Live playback brought first sound down to about 1.5 s in those trials. The December measurements below use a different build and benchmark.
 
-## Results
+## October results
 
 Times are medians from Split until all four stems play in the browser, measured from Toronto.
 
@@ -29,17 +29,23 @@ For live playback, the GPU job streams each stem's MP3 frames over a WebSocket t
 
 Link downloads moved to Google Cloud, since YouTube refuses many cloud IPs. When one region is refused, stand-ins in three other regions race for the download. A residential proxy and the paid Apify actor come after that. The proxy is out of data for now and skips itself in ~2 s.
 
-## December 2026: cleaner vocals for a few seconds
+## December 12, 2026 · Original Cleaner vocals mode
 
-Ticking "Cleaner vocals" before Split spends a few of those saved seconds on quality. The vocals then come from a Mel-Band RoFormer (Kimberley Jensen's MIT checkpoint), and htdemucs separates drums and bass from what's left. The box is unticked by default, which runs htdemucs alone as before. On 12 MUSDB18-HQ songs, the vocals' median SDR went from 9.5 to 12.9 dB, and other from 6.4 to 7.2. Drums and bass gained a little too, since htdemucs no longer has to pull the vocals out first.
+The original Cleaner vocals option used Kimberley Jensen's Mel-Band RoFormer for vocals and HTDemucs for drums and bass on the remainder. On 12 MUSDB18-HQ songs, median SDR went from 9.5 to 12.9 dB for vocals and from 6.4 to 7.2 for other. Older clients can still request this hybrid with `roformer`.
 
 Three changes win some of the time back. Running the RoFormer in fp16 without autocast cut it from 13.4 s to 8.2 s. Dropping overlap from 50% to 10% brought it to 4.2 s, for 0.04 dB. Encoding the MP3s in parallel segments, spliced at LAME's bit reservoir, cut the encoding tail from 1.1 s to 0.2–0.3 s.
 
-In that mode the job for a 4-minute song takes 7.0 s instead of 3.5 s, and the first live audio comes 0.66 s later. The default mode also got the parallel encoding and soxr, and its job dropped to 2.9 s. Details are in stemsep's README under "Fifth pass".
+Decoding, separating and encoding a four-minute song took 7.0 s for the hybrid. Its first MP3 bytes came 0.66 s later than the 3.5 s baseline. Parallel encoding and soxr brought the default to 2.9 s. These timings exclude storage and browser playback.
 
-## Tried and dropped
+## December 13, 2026 · Filtered SubRoformer
 
-`torch.compile` (in December with Inductor's cache in a Volume as well: 0.85 s off a warm job, but over a minute of autotuning in every cold container), LAME `-q 7` (faster and higher SNR, but no noise shaping), ONNX/TensorRT, GPU memory snapshots, T4s (17.5 s cold starts), VBR and custom LAME builds, multipart stem uploads, a Media Source Extensions player (silent on iPhone), chunked POSTs to the relay (Cloudflare buffers the body), and retrying refused downloads in the same region.
+The checkbox now selects a four-stem SubRoformer on its own H100 pool. HTDemucs stays the default on an A10. Filtered SubRoformer improved paired median vocal SDR by 3.48 dB on 12 MUSDB18-HQ songs and 4.02 dB on 10 AlbumDB songs. Median time to first sound was about two seconds for both modes in warm Chromium trials. Median time to files ready was 5.732 s for the default and 8.619 s for Cleaner vocals.
+
+The [staging measurements](https://github.com/dawsonxiong/stemsep/blob/main/results/sixth/README.md) predate the December 20 release. That release updated shared links, loading and section analysis while retaining the same separation code.
+
+## Other experiments
+
+The A10 pool kept CPU snapshots after trials of GPU snapshots. The H100 pool uses GPU snapshots. Other experiments included `torch.compile` (0.85 s off a warm job, over a minute of cold autotuning), LAME `-q 7` (no noise shaping), ONNX/TensorRT, T4s (17.5 s cold starts), VBR and custom LAME builds, multipart stem uploads, a Media Source Extensions player (silent on iPhone), chunked POSTs to the relay (Cloudflare buffers the body), and retrying refused downloads in the same region.
 
 ## What's left
 

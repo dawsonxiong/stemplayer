@@ -1,6 +1,6 @@
 # Section detection handoff
 
-Updated 2026-12-18. The goal is for **J/K and Loop it to land on the musical phrase the listener expects**. The biggest open question is how to choose the end of the last chorus. A second question is when the player should refrain from calling anything a chorus.
+Updated 2026-12-21. The goal is for **J/K and Loop it to land on the musical phrase the listener expects**. The biggest open question is how to choose the end of the last chorus. A second question is when the player should refrain from calling anything a chorus.
 
 ## Brief for a fresh agent
 
@@ -8,7 +8,7 @@ Updated 2026-12-18. The goal is for **J/K and Loop it to land on the musical phr
 
 ## Start here
 
-Work in `/Users/dawson/Developer/stemplayer` on the user's Mac. Read the project instructions and [benchmark notebook](sections-set.md). At handoff, the detector, weights, scripts, tests and results are local changes on `main` at `cd8e00f`. They are uncommitted, unpushed and undeployed. A clean checkout at that commit has v2. Use the existing workspace and check `git status --short` because many of the files are untracked.
+Read the project instructions and [benchmark notebook](sections-set.md). The [December 20 release](https://github.com/dawsonxiong/stemplayer/tree/641d46b) deployed v6 and packaged its v4 fallback. The follow-up [loop](section-study/README.md), [role](roles/README.md) and [joint structure](structure/README.md) studies are in the repository for local evaluation. Production still uses v6.
 
 Keep compute local. The user specifically declined paid Modal runs. No production calls are needed to replay the main benchmark. Don't deploy, commit, push or edit vendored `modal/stemsep/` without separate instructions. Use Node 22 and pnpm for the web project.
 
@@ -74,4 +74,4 @@ Pre-chorus time was 52% precise with 12% recall. There were **zero predicted pos
 - [Runtime](../../modal/analysis.py) follows `bar_features` → `section_inputs` → `section_logits` → `learned_phrases` → `phrase_cuts`, `phrase_labels`, `phrase_roles` → `merge_sections`. [Model packaging](../../modal/app.py) includes v6 and the v4 fallback. Keep the Python and [browser](../../app/lib/analysis-schema.ts) versions in sync when promoting a detector. Inspect [player behavior](../../app/lib/sections.ts) and [upgrade handling](../../app/hooks/useSongAnalysis.ts).
 - [Trainer](../../scripts/train_sections.py), [preparation](../../scripts/section_corpus.py), [metrics](../../scripts/section_metrics.py), [comparison](../../scripts/sections-eval.py) and [upper bounds](../../scripts/section_limits.py). The trainer defaults to writing the local model. Use `--output /tmp/section-candidate.npz` for experiments.
 - [Training IDs](sections-train.txt) include the old 100, 48 and 64 plus 288 more. [Holdout IDs](sections-holdout.txt) add 100. The original 21 uploads are separate. The 600 reconstructed recordings use Harmonix annotations, BigVGAN audio, HTDemucs and beat_this. Results may differ on real uploads. All 600 feature files were present in `~/.cache/stemplayer-sections-eval/bigvgan-bars-v2` at handoff. Reuse them. Two downloads overlap one MPS separation and CPU analysis. A second CPU separation slowed the Mac. Unused MPS allocations are released between tracks.
-- Repeated v6 training reproduced the 649 KiB weights byte for byte. Median cached inference was 4.07 ms on the M4. The last full verification passed 60 Python, 102 Vitest and 34 Chromium tests. A Cleaner Vocals timeout cleared on the full two-worker rerun. Typecheck and production build passed. Lint had warnings and repository formatting flagged the untouched `app/components/Home.tsx`. See [project commands](../../AGENTS.md). The handoff rechecked the cached v6 scores and limits.
+- Repeated v6 training reproduced the 649 KiB weights byte for byte. Median cached inference was 4.07 ms on the M4. The December 21 local replay reproduced the unshifted holdout counts above. [Release checks](https://github.com/dawsonxiong/stemplayer/actions/runs/50606758874) passed after a Firefox live playback retry. See [project commands](../../AGENTS.md).

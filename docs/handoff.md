@@ -1,7 +1,10 @@
-# Handoff: performance work (2026-10-08 to 2026-10-12)
+# Stemplayer performance and deployment history
 
 ## Where things stand
-Everything below is merged into `main` and deployed by CI.
+The [December 20 release](https://github.com/dawsonxiong/stemplayer/tree/641d46b) shipped shared song links, earlier song metadata during loading, mobile layout and control fixes, and [section analysis v6](research/sections-handoff.md). The player keeps the prior analysis usable during upgrades. The separation runtime and model cache versions stayed the same.
+
+- **Sixth pass** (December 13) moved Cleaner vocals to filtered SubRoformer on an H100. HTDemucs remains the default on an A10. The [December measurements](https://github.com/dawsonxiong/stemsep/blob/main/results/sixth/README.md) came from staging.
+- **Fifth pass** (December 12) introduced parallel MP3 encoding, soxr and the original Kim hybrid. Older clients can still request that hybrid.
 - **First pass** (#6, #7, #8): stemsep on an A10, job records in R2, stems stored 6 dB down.
 - **Second pass** (#10–#17): measured against the old stack in real browsers, then:
   - the GPU is pinned to the US;
@@ -13,19 +16,13 @@ Everything below is merged into `main` and deployed by CI.
   - A weekly workflow proposes yt-dlp bumps.
   - A residential proxy sits between the regions and Apify. It's out of data and won't be topped up for now; see "Open".
   - The processing steps show measured times; the GPU start is ~5 s, not "up to 30 s".
-- **Fifth pass** (2026-12, this branch; stemsep `dawson/stemsep-v2`): a Cleaner vocals mode (RoFormer), parallel MP3 encoding, soxr. See "Fifth pass" below.
 - **Real users, 2026-10-12:** 4 link splits, 2 with live playback. One video (`UGTHKx15WXA`) was refused and a stand-in region got it in 5.2 s, with no Apify. No crashes and no live-playback errors.
 
 Other places:
-- **stemsep** (`dawsonxiong/stemsep`): the separation engine and every benchmark. It's vendored at `modal/stemsep/`; change it there and run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Never edit the vendored copy. Its README's "Fourth pass" covers the browser measurements behind this pass.
-- **Plans:** `docs/plans/progressive-playback.md` is the live playback plan and its phase-0 probe results. Phase 5 is still open.
-- **Leftover branches:** every other branch on GitHub belongs to a merged PR, and those are safe to delete.
-  - `dawson/fetch-on-cpu` on GitHub: a dropped experiment, safe to delete.
-  - `claude/wonderwall-upload-loading-94tnwo` on GitHub: from another session, not this work.
-  - `dawson/transport-buttons`, local only: the owner's quieter transport buttons, not reviewed or pushed. Smaller icon buttons (2.5 → 2.25 rem), no outline at rest with a soft fill on hover, and a tighter transport bar.
-- **No test infrastructure is running.** The bench Workers, their KV namespaces and Modal apps, and the live-playback probe were all deleted. "Measuring" below says how to bring a bench back.
+- **stemsep** (`dawsonxiong/stemsep`): the separation engine and every benchmark. It's vendored at `modal/stemsep/`; change it there and run its `scripts/vendor.sh ../stemplayer/modal/stemsep`. Never edit the vendored copy. See the [October browser trials](https://github.com/dawsonxiong/stemsep/blob/main/results/browser/README.md).
+- The original bench Workers, their KV namespaces and Modal apps, and the live-playback probe were deleted. See “Measuring” below for the setup.
 
-## What a split takes now
+## October 2026 split timings
 Split → all four stems playable in the browser. Medians unless noted; all from Toronto.
 
 | | Old stack (387164c) | Now |
@@ -120,9 +117,9 @@ Split → all four stems playable in the browser. Medians unless noted; all from
 - **One warm-up call after a deploy:** it only takes the snapshot for one kind of machine.
 
 ## Fifth pass (2026-12)
-Two ways to split now: the default, htdemucs alone, and **Cleaner vocals**, a checkbox under the song field that takes the vocals from a Mel-Band RoFormer and the drums and bass from htdemucs on the rest. Both got the parallel MP3 encoding and soxr.
+The fifth pass added the original **Cleaner vocals** checkbox. It used a Mel-Band RoFormer for vocals and HTDemucs for drums and bass on the remainder. Both modes gained parallel MP3 encoding and soxr.
 
-Measured on an A10, warm, 245 s song (stemsep `bench/job.py`, `results/p7/`, README "Fifth pass"); vocal SDR is the median on 12 MUSDB18-HQ songs:
+Measured on an A10, warm, 245 s song ([Stemsep job results](https://github.com/dawsonxiong/stemsep/blob/main/results/p7/README.md)); vocal SDR is the median on 12 MUSDB18-HQ songs:
 
 | | whole job | first MP3 bytes | vocals SDR |
 |---|--:|--:|--:|
@@ -197,26 +194,27 @@ MUSDB18-HQ songs for quality. Hardware and model both changed in this comparison
 
 ## Sixth pass (2026-12-13)
 
-**Keep HTDemucs as default.** Cleaner vocals on this branch runs the
+**HTDemucs remains the default.** Cleaner vocals now runs the
 four-output perceptual SubRoformer with the continuous bleed filter.
 The filter reduces quiet estimates relative to the mix over 100 ms
 windows and interpolates the gain across blocks. No directional pair
 regressed by median on either set. The previous Kim hybrid still works
-for old clients and jobs. Production is unchanged.
+for old clients and jobs. [Stemplayer shipped the filtered model](https://github.com/dawsonxiong/stemplayer/commit/945699a).
 
-The player sends `subroformer` on pick, upload or link, and Split. Its
-cache version `sub-perceptual-o10-filter-v1-mp3-192` separates both hash
-and link lookups from unfiltered results. Deploy Modal before the Worker
-if adopted. The H100 runs one 2 s window first and then batches of eight
-at 10% overlap. The first filtered comparison favoured eight (7.48 s)
-over sixteen (7.73 s). Pooling the two batch-eight rounds gives 7.70 s.
+For Cleaner vocals, the player uses `subroformer` for prewarming, cache
+lookups and separation. Cache version `sub-perceptual-o10-filter-v1-mp3-192`
+isolates both file and link lookups from unfiltered results. The H100 runs one 2 s window
+first and then batches of eight at 10% overlap. The first filtered
+comparison favoured eight (7.48 s) over sixteen (7.73 s). Pooling the
+two batch-eight rounds gives 7.70 s.
 The sink returns stereo 44.1 kHz blocks to the usual encoders, gain
 handling, clip guard and live relay. The first MP3 segment is 0.8 s.
-The pool can sleep after 20 s, before another prewarm is allowed.
+The H100 pool can sleep after 20 s. The API spaces prewarms for the same
+model at least 45 s apart within each container.
 
 ### What someone waits for
 
-Five warm splits per browser on the 244.9 s upload. Times in seconds
+Five warm staging splits per browser on the 244.9 s upload. Times in seconds
 from Split are medians with ranges. The file was already in R2. The
 first split per browser is excluded. These trials use the filtered
 model and its new cache key.
@@ -315,7 +313,7 @@ Dashes mean unmeasured.
   training ran.
 
 **Next** measure the dispatch and upload tails and prioritize the
-window at a seek. The [student plan](https://github.com/dawsonxiong/stemsep/blob/dawson/sixth-models/docs/sixth-student.md) budgets
+window at a seek. The [student plan](https://github.com/dawsonxiong/stemsep/blob/main/docs/sixth-student.md) budgets
 $116.61. It targets lower inference cost with no promise of reaching
 the quality bar.
 
@@ -324,8 +322,8 @@ including AlbumDB preparation and $1.14 of the $1.86 rerun reserve.
 The latter includes two failed setup attempts. The lagging billing
 snapshot showed $4.63. Even with the additional $1 contingency this
 stays below the $10 stop. All staging apps stopped.
-[Methods, listening notes and raw files](https://github.com/dawsonxiong/stemsep/blob/dawson/sixth-models/results/sixth/README.md)
-and [checkpoint manifest](https://github.com/dawsonxiong/stemsep/blob/dawson/sixth-models/bench/checkpoints.json).
+[Methods, listening notes and raw files](https://github.com/dawsonxiong/stemsep/blob/main/results/sixth/README.md)
+and [checkpoint manifest](https://github.com/dawsonxiong/stemsep/blob/main/bench/checkpoints.json).
 
 ## Open
 - **Uploads on slow connections:** the biggest remaining wait (see the table). Options: start separating while the file uploads (chunked presigned PUTs that the job reads as they land), or shrink WAV and FLAC in the browser before sending.
@@ -357,19 +355,9 @@ and [checkpoint manifest](https://github.com/dawsonxiong/stemsep/blob/dawson/six
 - **yt-dlp bumps arrive as issues,** not PRs, until "Allow GitHub Actions to create and approve pull requests" is turned on in the repo's Actions settings.
 
 ## Measuring
-- **The harness is in stemsep's `bench/browser/`, not this repo:**
-  - `run.mjs` and `matrix.sh` time splits under simulated conditions;
-  - `live.mjs` measures live playback;
-  - `refusal_probe.py` probes YouTube refusals by region.
 
-  `stemsep/results/browser/README.md` explains them. Their bench URLs point at deleted Workers, so redeploy a bench first. In short:
-  - pick a uniquely tagged copy of the song, so the stem cache never hits (`ffmpeg -c copy -metadata comment=<uuid>`);
-  - throttle with CDP `Network.emulateNetworkConditions`;
-  - count four `canplay` events on wrapped `Audio` elements, or for live playback, RMS on an analyser tapped off the limiter.
-- **Bench copy of the app:**
-  - Create a KV namespace, then patch a throwaway copy of `wrangler.jsonc`: `name`, the KV id, `MODAL_ENDPOINT` → `https://dawsonxiong--stem-demucs-<name>-separate-api.modal.run`, and `SEPARATIONS_PER_HOUR` → 1000.
-  - Deploy Modal with `modal deploy --name stem-demucs-<name> modal/app.py`.
-  - Copy the Worker secrets with `op run --no-masking --account my.1password.com --env-file=.env.op -- node -e '…print the three as JSON…' | wrangler secret bulk --name <worker>`. Without `--no-masking`, 1Password replaces the values with `<concealed by 1Password>`.
+- For current builds, follow the [live benchmark](https://github.com/dawsonxiong/stemsep/blob/main/results/sixth/README.md#reproduction-and-raw-files) and [isolated fixture setup](https://github.com/dawsonxiong/stemsep/blob/main/results/audit/README.md#chromium). Stemsep’s `bench/browser/live.mjs` measures first sound and file readiness separately. The fixture is already uploaded when timing starts.
+- The [October scripts](https://github.com/dawsonxiong/stemsep/tree/f81e6b1/bench/browser) used temporary deployments that have since been deleted. The [upload trials](https://github.com/dawsonxiong/stemsep/blob/main/results/browser/README.md) measured the fourth `canplay` event on the old four-element player.
 - **Safari:** the iOS Simulator (iPhone 17 Pro, iOS 26.3) runs real Safari; open URLs with `simctl`.
 
 ## Gotchas
