@@ -1,0 +1,33 @@
+AGENTS.md
+  s_c900c7db690652::t_16875f4e355367 3,7,9,24,28,98-99
+README.md
+  s_c900c7db690652::t_403b03d70eaacd 11-13,15-17,22,24-26,30,34,38,41
+docs/handoff.md
+  s_c900c7db690652::t_403b03d70eaacd 1,4-7,22-25,120,316,325-326
+  s_c900c7db690652::t_16875f4e355367 204-209,212-213
+  s_c900c7db690652::t_6ba89b569c7f25 197,202,217
+  s_c900c7db690652::t_38e1d4e1d53509 122,203,358-360
+docs/research/sections-handoff.md
+  s_c900c7db690652::t_403b03d70eaacd 11
+  s_c900c7db690652::t_4d88368809da6d 3,77
+docs/performance-writeup.md
+  s_c900c7db690652::t_16875f4e355367 42,46
+  s_c900c7db690652::t_f34eab6687059e 3,5,32,34,38,40,43-45,48
+  s_c900c7db690652::t_ebce0ed4ffe48f 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "318041b06e76a7f58a62ab7e53d2ebaec12422ef",
+  "prompts": {},
+  "sessions": {
+    "s_c900c7db690652": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a291be-3c86-75d0-952e-13736b5a052a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
